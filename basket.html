@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2a160a">
+<title>Basketstjärnan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a160a; color: #fff;
+    font-family: system-ui, -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; position: fixed; inset: 0; touch-action: none; }
+  #spår { z-index: 1; pointer-events: none; }
+  .hud { position: fixed; z-index: 2; pointer-events: none; font-weight: 900; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
+  #tavla { top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center;
+    background: rgba(0,0,0,.55); border-radius: 14px; padding: 6px 14px; font-size: 20px; white-space: nowrap; }
+  #tavla .tid { color: #ffd23f; min-width: 44px; text-align: center; }
+  #tavla .eld { color: #ff7b2b; }
+  #meddelande { top: 32%; left: 0; right: 0; text-align: center; font-size: 44px; opacity: 0; transition: opacity .2s, transform .2s; transform: scale(.8); }
+  #meddelande.syns { opacity: 1; transform: scale(1); }
+  #tips { bottom: max(18px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 700; opacity: .9; }
+  #tips span { display: inline-block; animation: upp 1.2s infinite; }
+  @keyframes upp { 0% { transform: translateY(8px); opacity: .3; } 60% { transform: translateY(-10px); opacity: 1; } 100% { opacity: 0; } }
+  #paus { position: fixed; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 10px; width: 42px; height: 42px; border-radius: 50%; border: none;
+    background: rgba(0,0,0,.5); color: #fff; font-size: 18px; }
+  .täcke { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+    background: rgba(30, 14, 4, .86); text-align: center; padding: 16px; overflow-y: auto; box-sizing: border-box; }
+  .dold { display: none !important; }
+  h1 { font-size: 40px; margin: 0 0 4px; }
+  h2 { font-size: 30px; margin: 0 0 6px; }
+  .under { color: #f3c9a3; margin-bottom: 14px; }
+  .knapprad { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .täcke button { font: inherit; font-size: 21px; font-weight: 800; border: none; border-radius: 18px; padding: 14px 24px; cursor: pointer;
+    background: #ffd23f; color: #3a1a06; min-width: 130px; }
+  .täcke button.grå { background: #8a4a1e; color: #fff; }
+  .stor { font-size: 64px; font-weight: 900; margin: 4px 0; color: #ffd23f; }
+  .liten { font-size: 15px; color: #f3c9a3; margin-top: 12px; line-height: 1.5; }
+  a { color: #f3c9a3; }
+  #block { bottom: max(70px, calc(env(safe-area-inset-bottom) + 60px)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 18px; }
+  .mätare { position: relative; width: 260px; height: 22px; border-radius: 11px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.6); }
+  .mätare .zon { position: absolute; top: 0; bottom: 0; background: #3ddc84; border-radius: 6px; }
+  .mätare .pil { position: absolute; top: -6px; width: 6px; height: 34px; margin-left: -3px; background: #fff; border-radius: 3px; box-shadow: 0 0 6px #000; }
+  .lagval button { display: flex; flex-direction: column; align-items: center; min-width: 170px; border-bottom: 8px solid var(--f) !important; }
+  #mini-kontroller { position: fixed; z-index: 3; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+    display: flex; gap: 14px; align-items: flex-end; }
+  #mini-kontroller button { width: 82px; height: 82px; border-radius: 50%; border: 3px solid rgba(255,255,255,.75); background: rgba(255,130,40,.85);
+    color: #fff; font: inherit; font-size: 28px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    touch-action: none; padding: 0; line-height: 1.05; box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+  #mini-kontroller button small { font-size: 13px; }
+  #mini-kontroller #knapp-skjut { width: 100px; height: 100px; font-size: 34px; }
+  #mini-kontroller button.av { opacity: .35; }
+  #mini-kontroller button:active { transform: scale(.94); }
+  #skottmätare { position: absolute; right: 37px; bottom: 114px; width: 26px; height: 150px; border-radius: 13px; background: rgba(0,0,0,.55);
+    border: 2px solid rgba(255,255,255,.7); overflow: hidden; }
+  #skottmätare .zon { position: absolute; left: 0; right: 0; bottom: 73%; height: 18%; background: #3ddc84; }
+  #skottmätare .fyll { position: absolute; left: 4px; right: 4px; bottom: 0; background: #ffd23f; border-radius: 8px; opacity: .9; }
+  #joy-tips { bottom: max(30px, env(safe-area-inset-bottom)); left: 18px; font-size: 16px; opacity: .85; }
+  .lagval small { font-size: 14px; font-weight: 700; opacity: .75; }
+</style>
+</head>
+<body>
+<canvas id="värld"></canvas>
+<canvas id="spår"></canvas>
+<div class="hud dold" id="tavla"><span id="poäng">0 p</span><span class="tid" id="tid">60</span><span class="eld" id="eld"></span></div>
+<div class="hud" id="meddelande"></div>
+<div class="hud dold" id="tips"><span>☝️</span> Svep uppåt för att skjuta</div>
+<button id="paus" class="dold">⏸</button>
+<div id="mini-kontroller" class="dold">
+  <button id="knapp-passa">🤝<small>Passa</small></button>
+  <button id="knapp-skjut">🏀<small>Skjut</small></button>
+  <div id="skottmätare" class="dold"><div class="zon"></div><div class="fyll" id="mätar-fyll"></div></div>
+</div>
+<div class="hud dold" id="joy-tips">👈 Dra här för att springa</div>
+<div class="hud dold" id="block"><div>🖐 Tryck när pilen är i det gröna = BLOCK!</div><div class="mätare"><div class="zon" id="block-zon"></div><div class="pil" id="block-pil"></div></div></div>
+
+<div class="täcke" id="meny">
+  <h1>🏀 Basketstjärnan</h1>
+  <div class="under">Spela en riktig match – eller svep uppåt och jaga rekord!</div>
+  <div class="knapprad">
+    <button id="mini">🏃 Match 2 mot 2</button>
+    <button class="grå" id="match">🎯 Skyttematch</button>
+    <button id="starta">▶ 60 sekunder</button>
+    <button class="grå" id="träna">Träna (utan tid)</button>
+  </div>
+  <div class="liten" id="rekord"></div>
+  <div class="liten">2 poäng nära · 3 poäng långt bort · <b>Swish</b> (bara nät) = +1<br>
+    3 korgar i rad = 🔥 dubbla poäng · Sista 20 sekunderna rör sig korgen!</div>
+  <div class="liten"><a href="index.html">🏠 Spelhallen</a></div>
+</div>
+
+<div class="täcke dold" id="matchval">
+  <h2 id="matchval-rubrik">🏆 Match</h2>
+  <div class="under" id="matchval-text">Du och motståndarna turas om att anfalla.<br>4 perioder med 3 anfall var – mest poäng vinner!<br>
+    Du har ⏱ 8 sekunder på dig att skjuta.<br>När de skjuter: tryck i rätt stund för att <b>blocka</b> 🖐</div>
+  <div class="knapprad lagval" id="lagknappar"></div>
+  <div class="knapprad" style="margin-top:14px"><button class="grå" id="match-tillbaka">Tillbaka</button></div>
+</div>
+
+<div class="täcke dold" id="pausruta">
+  <h2>⏸ Paus</h2>
+  <div class="knapprad"><button id="fortsätt">Fortsätt</button><button class="grå" id="avsluta">Avsluta</button></div>
+</div>
+
+<div class="täcke dold" id="slut">
+  <h2 id="slut-rubrik">Tiden är ute!</h2>
+  <div class="stor" id="slut-poäng"></div>
+  <div class="under" id="slut-text"></div>
+  <div class="knapprad"><button id="igen">Spela igen</button><button class="grå" id="till-meny">Meny</button></div>
+  <div class="liten"><a href="index.html">🏠 Spelhallen</a></div>
+</div>
+
+<script type="module">
+// Basketstjärnan – svep uppåt för att skjuta. Allt mäts i meter.
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+const $ = id => document.getElementById(id);
+const SPELTID = 60;
+const RING_Y = 3.05, RING_R = 0.23, RÖR_R = 0.02, BOLL_R = 0.12;
+const SKIVA_Z = -0.38;   // var korgskivan sitter (ringens mitt är vid z = 0)
+const G = 9.81;
+// Platser man skjuter från (x, z). Avstånd över 6,75 m ger 3 poäng.
+const PLATSER = [
+  [0, 4.2], [-2.6, 3.4], [2.6, 3.4], [-4, 1.2], [4, 1.2], [0, 5.6], [-3.4, 4.6], [3.4, 4.6],
+  [0, 7.3], [-4.8, 5.4], [4.8, 5.4], [-6.9, 1], [6.9, 1], [-2.8, 6.9], [2.8, 6.9],
+];
+
+// ===== 3D-scenen =====
+const duk = $('värld');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: duk, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { document.body.innerHTML = '<p style="padding:30px;font-size:20px">Din mobil kunde inte starta 3D 😕 <a href="index.html">Tillbaka</a></p>'; throw e; }
+renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scen = new THREE.Scene();
+scen.background = new THREE.Color('#1b0f08');
+scen.fog = new THREE.Fog('#1b0f08', 22, 45);
+const kam = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+scen.add(new THREE.HemisphereLight('#fff4e0', '#3a2010', 1.4));
+const lampa = new THREE.DirectionalLight('#ffffff', 1.6);
+lampa.position.set(3, 12, 8); scen.add(lampa);
+
+const materialer = new Map();
+const mat = f => { if (!materialer.has(f)) materialer.set(f, new THREE.MeshLambertMaterial({ color: f })); return materialer.get(f); };
+function textur(b, h, rita) {
+  const c = document.createElement('canvas'); c.width = b; c.height = h; rita(c.getContext('2d'), b, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+}
+
+// Golvet: trä med linjer. 40 pixlar per meter.
+{
+  const B = 18, D = 14, px = 40, z0 = -2;   // golvet går från z = -2 (bakom korgen) till z = 12
+  const tex = textur(B * px, D * px, (a) => {
+    for (let i = 0; i < B * px; i += 18) {
+      a.fillStyle = `hsl(30, 55%, ${52 + Math.sin(i * 7.1) * 5}%)`; a.fillRect(i, 0, 18, D * px);
+      a.fillStyle = 'rgba(0,0,0,.12)'; a.fillRect(i, 0, 1, D * px);
+    }
+    const X = x => (x + B / 2) * px, Z = z => (z - z0) * px;
+    a.fillStyle = 'rgba(200, 40, 30, .85)'; a.fillRect(X(-2.45), Z(-1.575), 4.9 * px, 5.8 * px);   // målområdet
+    a.strokeStyle = '#fff'; a.lineWidth = 5;
+    a.strokeRect(X(-2.45), Z(-1.575), 4.9 * px, 5.8 * px);
+    a.beginPath(); a.moveTo(0, Z(-1.575)); a.lineTo(B * px, Z(-1.575)); a.stroke();                  // baslinjen
+    a.beginPath(); a.arc(X(0), Z(4.225), 1.8 * px, 0, Math.PI); a.stroke();                         // straffcirkeln
+    const zm = Math.sqrt(6.75 ** 2 - 6.6 ** 2), v = Math.asin(zm / 6.75);                          // trepoängslinjen
+    a.beginPath(); a.moveTo(X(-6.6), Z(-1.575)); a.lineTo(X(-6.6), Z(zm));
+    a.arc(X(0), Z(0), 6.75 * px, Math.PI - v, v, true);
+    a.lineTo(X(6.6), Z(-1.575)); a.stroke();
+    a.font = `900 ${1.1 * px}px sans-serif`; a.fillStyle = 'rgba(255,255,255,.35)'; a.textAlign = 'center';
+    a.fillText('BASKETSTJÄRNAN', X(0), Z(9.5));
+  });
+  const golv = new THREE.Mesh(new THREE.PlaneGeometry(B, D), new THREE.MeshLambertMaterial({ map: tex }));
+  golv.rotation.x = -Math.PI / 2; golv.position.set(0, 0, z0 + D / 2); scen.add(golv);
+  // Mörkt golv runt omkring
+  const runt = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), mat('#3a2414'));
+  runt.rotation.x = -Math.PI / 2; runt.position.y = -0.01; scen.add(runt);
+}
+
+// Läktare med publik
+const publik = new THREE.Group(); scen.add(publik);
+{
+  const huvudG = new THREE.SphereGeometry(0.16, 8, 6), kroppG = new THREE.BoxGeometry(0.42, 0.55, 0.3);
+  const platser = [];
+  const läktare = (cx, cz, vrid, bredd) => {
+    for (let r = 0; r < 7; r++) {
+      const steg = låda(bredd, 0.5, 0.9, mat(r % 2 ? '#3d2a63' : '#33224f'));
+      const lokal = new THREE.Vector3(0, 0.25 + r * 0.5, -r * 0.9);
+      steg.position.copy(lokal.applyAxisAngle(new THREE.Vector3(0, 1, 0), vrid).add(new THREE.Vector3(cx, 0, cz)));
+      steg.rotation.y = vrid; scen.add(steg);
+      for (let x = -bredd / 2 + 0.4; x < bredd / 2 - 0.3; x += 0.62) {
+        if (Math.random() < 0.15) continue;
+        const p = new THREE.Vector3(x + (Math.random() - 0.5) * 0.15, 0.5 + r * 0.5, -r * 0.9 - 0.1).applyAxisAngle(new THREE.Vector3(0, 1, 0), vrid).add(new THREE.Vector3(cx, 0, cz));
+        platser.push({ p, vrid });
+      }
+    }
+  };
+  läktare(0, -5, 0, 20);                       // bakom korgen
+  läktare(-10, 4, Math.PI / 2, 16);            // vänster
+  läktare(10, 4, -Math.PI / 2, 16);            // höger
+  const kroppar = new THREE.InstancedMesh(kroppG, new THREE.MeshLambertMaterial(), platser.length);
+  const huvuden = new THREE.InstancedMesh(huvudG, new THREE.MeshLambertMaterial(), platser.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), ett = new THREE.Vector3(1, 1, 1), färg = new THREE.Color();
+  const tröjor = ['#e8343f', '#2f7bff', '#ffd23f', '#ffffff', '#2fbf5b', '#ff8a1c', '#8e44ff', '#111111'];
+  const hud = ['#cfa27c', '#8d5a3b', '#f1c9a5', '#5c3a24', '#e0ac85'];
+  platser.forEach(({ p, vrid }, i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), vrid);
+    m.compose(p.clone().add(new THREE.Vector3(0, 0.28, 0)), q, ett); kroppar.setMatrixAt(i, m);
+    kroppar.setColorAt(i, färg.set(tröjor[(Math.random() * tröjor.length) | 0]));
+    m.compose(p.clone().add(new THREE.Vector3(0, 0.72, 0)), q, ett); huvuden.setMatrixAt(i, m);
+    huvuden.setColorAt(i, färg.set(hud[(Math.random() * hud.length) | 0]));
+  });
+  publik.add(kroppar, huvuden);
+}
+function låda(b, h, d, material) { return new THREE.Mesh(new THREE.BoxGeometry(b, h, d), material); }
+
+// Strålkastare i taket (bara för utseendet)
+for (const x of [-6, 0, 6]) {
+  const l = låda(1.6, 0.3, 0.8, new THREE.MeshBasicMaterial({ color: '#fff8d8' }));
+  l.position.set(x, 11, 3); scen.add(l);
+}
+
+// Korgen: stolpe, skiva, ring och nät. Allt sitter i en grupp som kan flytta sig i sidled.
+const korg = new THREE.Group(); scen.add(korg);
+{
+  const stolpe = låda(0.22, 3.6, 0.22, mat('#2a2a2e')); stolpe.position.set(0, 1.8, -2.6); korg.add(stolpe);
+  const arm = låda(0.18, 0.18, 2.1, mat('#2a2a2e')); arm.position.set(0, 3.5, -1.55); korg.add(arm);
+  const fot = låda(1.2, 0.4, 1.6, mat('#1d1d22')); fot.position.set(0, 0.2, -2.9); korg.add(fot);
+  const skivTex = textur(360, 210, (a, b, h) => {
+    a.fillStyle = 'rgba(255,255,255,.25)'; a.fillRect(0, 0, b, h);
+    a.strokeStyle = '#fff'; a.lineWidth = 10; a.strokeRect(5, 5, b - 10, h - 10);
+    a.lineWidth = 8; a.strokeRect(b / 2 - 59, h - 30 - 90, 118, 90);
+  });
+  const skiva = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.05, 0.05), new THREE.MeshLambertMaterial({ map: skivTex, transparent: true }));
+  skiva.position.set(0, 2.9 + 0.525, SKIVA_Z - 0.025); korg.add(skiva);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(RING_R, RÖR_R, 8, 32), mat('#ff5a1f'));
+  ring.rotation.x = Math.PI / 2; ring.position.set(0, RING_Y, 0); korg.add(ring);
+  const fäste = låda(0.12, 0.04, 0.16, mat('#ff5a1f')); fäste.position.set(0, RING_Y, SKIVA_Z + 0.08); korg.add(fäste);
+}
+// Nätet är linjer som kan gunga när bollen går igenom
+const NÄTPUNKTER = 12, NÄTRADER = 4;
+const nätGeo = new THREE.BufferGeometry();
+const nätPos = new Float32Array(NÄTPUNKTER * NÄTRADER * 2 * 3 * 2);
+nätGeo.setAttribute('position', new THREE.BufferAttribute(nätPos, 3));
+const nät = new THREE.LineSegments(nätGeo, new THREE.LineBasicMaterial({ color: '#ffffff' }));
+korg.add(nät);
+let nätGung = 0;
+function uppdateraNät(tid) {
+  const pt = (rad, i) => {
+    const t = rad / NÄTRADER, v = (i + rad * 0.5) / NÄTPUNKTER * Math.PI * 2;
+    const r = RING_R - t * 0.1 + Math.sin(tid / 50 + rad) * nätGung * 0.03;
+    return [Math.cos(v) * r, RING_Y - t * (0.45 + nätGung * 0.12), Math.sin(v) * r];
+  };
+  let k = 0;
+  const lägg = (a, b) => { nätPos.set(a, k); nätPos.set(b, k + 3); k += 6; };
+  for (let rad = 0; rad < NÄTRADER; rad++) for (let i = 0; i < NÄTPUNKTER; i++) {
+    lägg(pt(rad, i), pt(rad + 1, i));                 // snett nedåt åt ena hållet
+    lägg(pt(rad, i), pt(rad + 1, (i + NÄTPUNKTER - 1) % NÄTPUNKTER));   // och åt andra
+  }
+  nätGeo.attributes.position.needsUpdate = true;
+}
+
+// Bollen
+const bollTex = textur(256, 128, (a, b, h) => {
+  a.fillStyle = '#e8661c'; a.fillRect(0, 0, b, h);
+  for (let i = 0; i < 2500; i++) { a.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; a.fillRect(Math.random() * b, Math.random() * h, 2, 2); }
+  a.strokeStyle = '#1a0d05'; a.lineWidth = 4;
+  a.beginPath(); a.moveTo(0, h / 2); a.lineTo(b, h / 2); a.stroke();
+  for (const x of [b / 4, b * 3 / 4]) { a.beginPath(); a.moveTo(x, 0); a.lineTo(x, h); a.stroke(); }
+  a.beginPath(); for (let x = 0; x <= b; x += 4) a.lineTo(x, h / 2 + Math.sin(x / b * Math.PI * 4) * h * 0.32); a.stroke();
+});
+const boll3d = new THREE.Mesh(new THREE.SphereGeometry(BOLL_R, 24, 16), new THREE.MeshLambertMaterial({ map: bollTex }));
+scen.add(boll3d);
+const skugga = new THREE.Mesh(new THREE.CircleGeometry(BOLL_R * 1.2, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }));
+skugga.rotation.x = -Math.PI / 2; scen.add(skugga);
+
+// Händer som håller bollen (syns bara innan man skjuter)
+const händer = new THREE.Group(); scen.add(händer);
+for (const s of [-1, 1]) {
+  const arm = låda(0.09, 0.09, 0.5, mat('#d9a57c')); arm.position.set(s * 0.15, -0.1, 0.25); arm.rotation.x = 0.5; händer.add(arm);
+  const ärm = låda(0.12, 0.12, 0.25, mat('#ffd23f')); ärm.position.set(s * 0.16, -0.22, 0.48); ärm.rotation.x = 0.5; händer.add(ärm);
+}
+
+// Motståndaren som skjuter i matchen (en enkel gubbe)
+const motTröja = new THREE.MeshLambertMaterial({ color: '#e84040' });
+const motståndare = new THREE.Group(); scen.add(motståndare); motståndare.visible = false;
+{
+  const ben = låda(0.34, 0.85, 0.22, mat('#2a2a2e')); ben.position.y = 0.43; motståndare.add(ben);
+  const kropp = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.2, 0.7, 12), motTröja); kropp.position.y = 1.2; motståndare.add(kropp);
+  const huvud = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), mat('#c98b5e')); huvud.position.y = 1.7; motståndare.add(huvud);
+  for (const s of [-1, 1]) {   // armarna sträcks upp mot bollen
+    const arm = låda(0.08, 0.6, 0.08, mat('#c98b5e')); arm.position.set(s * 0.14, 1.6, 0.3); arm.rotation.x = Math.atan2(0.5, 0.3); motståndare.add(arm);
+  }
+}
+
+// Spelarna i 2 mot 2. Benen och armarna sitter på leder så att de kan svänga när man springer.
+const lagMat = [new THREE.MeshLambertMaterial({ color: '#2f7bff' }), new THREE.MeshLambertMaterial({ color: '#e84040' })];
+const skuggMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false });
+function byggGubbe(tröja, hud) {
+  const g = new THREE.Group(), kropp = new THREE.Group(); g.add(kropp);
+  const ben = [], armar = [];
+  for (const s of [-1, 1]) {
+    const höft = new THREE.Group(); höft.position.set(s * 0.1, 0.72, 0);
+    const b = låda(0.13, 0.66, 0.14, mat(hud)); b.position.y = -0.33; höft.add(b);
+    const sko = låda(0.15, 0.1, 0.26, mat('#f4f4f4')); sko.position.set(0, -0.67, 0.05); höft.add(sko);
+    kropp.add(höft); ben.push(höft);
+    const axel = new THREE.Group(); axel.position.set(s * 0.29, 1.42, 0);
+    const a = låda(0.09, 0.56, 0.09, mat(hud)); a.position.y = -0.27; axel.add(a);
+    const ärm = låda(0.13, 0.18, 0.13, tröja); ärm.position.y = -0.04; axel.add(ärm);
+    kropp.add(axel); armar.push(axel);
+  }
+  const shorts = låda(0.4, 0.26, 0.24, tröja); shorts.position.y = 0.78; kropp.add(shorts);
+  const bål = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.62, 12), tröja); bål.position.y = 1.18; kropp.add(bål);
+  const huvud = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), mat(hud)); huvud.position.y = 1.66; kropp.add(huvud);
+  const sk = new THREE.Mesh(new THREE.CircleGeometry(0.32, 16), skuggMat); sk.rotation.x = -Math.PI / 2; sk.position.y = 0.011; g.add(sk);
+  g.visible = false; scen.add(g);
+  return { g, kropp, ben, armar };
+}
+const gubbar = [['#d9a57c', 0], ['#8d5a3b', 0], ['#f1c9a5', 1], ['#5c3b28', 1]].map(([hud, lag]) => byggGubbe(lagMat[lag], hud));
+{ // gul ring under dig
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 28), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.014; gubbar[0].g.add(ring);
+}
+
+// ===== Ljud =====
+let ljud = null;
+function startaLjud() { if (!ljud) try { ljud = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+function ton(f, tid, typ = 'sine', vol = 0.2, glid = 0) {
+  if (!ljud) return;
+  try {
+    const o = ljud.createOscillator(), g = ljud.createGain(), t = ljud.currentTime;
+    o.type = typ; o.frequency.setValueAtTime(f, t); if (glid) o.frequency.exponentialRampToValueAtTime(glid, t + tid);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + tid);
+    o.connect(g); g.connect(ljud.destination); o.start(t); o.stop(t + tid);
+  } catch (e) {}
+}
+function brus(tid, vol, frek) {
+  if (!ljud) return;
+  try {
+    const n = ljud.createBuffer(1, ljud.sampleRate * tid, ljud.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const k = ljud.createBufferSource(), f = ljud.createBiquadFilter(), g = ljud.createGain();
+    k.buffer = n; f.type = 'bandpass'; f.frequency.value = frek; g.gain.value = vol;
+    k.connect(f); f.connect(g); g.connect(ljud.destination); k.start();
+  } catch (e) {}
+}
+const studsLjud = v => ton(110, 0.12, 'sine', Math.min(0.35, v * 0.05), 60);
+const ringLjud = () => { ton(620, 0.25, 'triangle', 0.12); ton(930, 0.18, 'sine', 0.06); };
+const swishLjud = () => brus(0.35, 0.5, 2500);
+const jubel = (vol = 0.5) => brus(1.6, vol, 900);
+const vibrera = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+// ===== Matchen =====
+// Påhittade lag. träff = hur ofta de sätter skotten, zon = hur stor den gröna block-rutan är.
+const MATCHLAG = [
+  { namn: 'Gröna Grodorna', kort: 'GRO', färg: '#3fbf5a', träff: 0.42, zon: 0.24, nivå: 'Lätt', fart: 0.88, stjäl: 0.12, hopp: 0.2 },
+  { namn: 'Röda Raketerna', kort: 'RAK', färg: '#e84040', träff: 0.6, zon: 0.18, nivå: 'Medel', fart: 0.98, stjäl: 0.2, hopp: 0.4 },
+  { namn: 'Svarta Svanarna', kort: 'SVA', färg: '#2b2b33', träff: 0.78, zon: 0.13, nivå: 'Svår', fart: 1.06, stjäl: 0.3, hopp: 0.6 },
+];
+const PERIODER = 4, ANFALL = 3, SKOTTKLOCKA = 8, BLOCKTID = 1.6;
+let match = null, sistaLag = null, skytt = 'du', skottklocka = 0, blockTid = 0, blockFörsökt = false, blockStart = 0;
+let vänta = 0, efterVänta = null, sistaTyp = 'vanlig', valTyp = 'mini';
+
+// ===== Spelet =====
+let läge = 'meny';        // 'meny', 'nedräkning', 'redo', 'flyger', 'block', 'vänta', 'paus', 'slut'
+let träning = false, poäng = 0, tid = SPELTID, iRad = 0, nedräkning = 0, förePaus = 'redo';
+let rekord = JSON.parse(localStorage.getItem('spelhallen-basket') || '{"rekord":0}');
+let plats = PLATSER[0], platsNr = 0;
+let korgX = 0, korgVx = 0, korgTid = 0;
+const boll = { p: new THREE.Vector3(), v: new THREE.Vector3(), rörde: false, skiva: false, poäng: false, flygtid: 0, snurr: 0 };
+const kamPos = new THREE.Vector3(0, 2.4, 6), kamMål = new THREE.Vector3(0, 2.6, 0);
+
+function nyPlats() {
+  let n; do { n = (Math.random() * ((tid < 25 && !träning) || match ? PLATSER.length : PLATSER.length - 3)) | 0; } while (n === platsNr);
+  platsNr = n; plats = PLATSER[n];
+}
+function avstånd() { return Math.hypot(plats[0] - korgX, plats[1]); }
+function handPlats(ut) {   // där bollen ligger innan man skjuter
+  const dx = korgX - plats[0], dz = -plats[1], l = Math.hypot(dx, dz);
+  return ut.set(plats[0] + dx / l * 0.55, 1.75, plats[1] + dz / l * 0.55);
+}
+function laddaBoll() {
+  handPlats(boll.p); boll.v.set(0, 0, 0);
+  boll.rörde = boll.skiva = boll.poäng = boll.blockad = false; boll.flygtid = 0;
+  läge = 'redo';
+}
+
+function starta(tr, lag = null) {
+  startaLjud();
+  match = lag ? { lag, du: 0, dem: 0, runda: 0, förl: false } : null;
+  sistaLag = lag; sistaTyp = lag ? 'skytte' : 'vanlig'; skytt = 'du'; skottklocka = SKOTTKLOCKA; efterVänta = null;
+  if (lag) motTröja.color.set(lag.färg);
+  träning = tr; poäng = 0; tid = SPELTID; iRad = 0; korgX = 0; korgVx = 0; korgTid = 0;
+  platsNr = -1; nyPlats(); plats = PLATSER[0]; platsNr = 0;
+  laddaBoll();
+  läge = 'nedräkning'; nedräkning = 3.5;
+  visa(null);
+  $('tavla').classList.remove('dold'); $('paus').classList.remove('dold'); $('tips').classList.remove('dold');
+  $('tid').textContent = träning ? '∞' : match ? SKOTTKLOCKA : SPELTID;
+  uppdateraTavla();
+  if (match) meddela('Mot ' + lag.namn + '!', '#fff', 1.4);
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+}
+
+function visa(id) { for (const t of ['meny', 'matchval', 'pausruta', 'slut']) $(t).classList.toggle('dold', t !== id); }
+let meddTimer = 0;
+function meddela(text, färg = '#fff', tid = 1.1) {
+  const m = $('meddelande'); m.textContent = text; m.style.color = färg; m.classList.add('syns'); meddTimer = tid;
+}
+function uppdateraTavla() {
+  if (match) {
+    $('poäng').textContent = `Du ${match.du} – ${match.dem} ${match.lag.kort}`;
+    $('eld').textContent = match.förl ? 'FÖ' : 'P' + Math.min(PERIODER, Math.floor(match.runda / ANFALL) + 1);
+    if (skytt !== 'du') $('tid').textContent = '🛡';
+    return;
+  }
+  $('poäng').textContent = poäng + ' p';
+  $('eld').textContent = iRad >= 3 ? '🔥 x2' : iRad > 0 ? '●'.repeat(iRad) : '';
+}
+
+// Skjut! styrka: hur långt svepet var (andel av skärmens höjd), sida: åt vilket håll (radianer)
+function skjut(styrka, sida) {
+  if (läge !== 'redo' || skytt !== 'du') return;
+  // Lagom långt svep (35 % av skärmen) ger perfekt fart. Spelet hjälper till om man är nära.
+  const fel = (0.62 + klämma(styrka, 0.08, 0.85) * 1.086) - 1;
+  const hjälpFel = Math.abs(fel) < 0.11 ? fel * 0.08 : Math.sign(fel) * (0.11 * 0.08 + (Math.abs(fel) - 0.11) * 0.5);
+  const sidHjälp = Math.abs(sida) < 0.14 ? sida * 0.1 : Math.sign(sida) * (0.014 + (Math.abs(sida) - 0.14) * 0.6);
+  kasta(1 + hjälpFel + (Math.random() - 0.5) * 0.008, sidHjälp);
+  $('tips').classList.add('dold');
+}
+// Kastar bollen. faktor 1 = perfekt fart, sida = hur många radianer snett.
+function kasta(faktor, sida) {
+  // Rätt fart för att träffa ringens mitt. Vinkeln väljs så att bollen faller ner i korgen i 45°.
+  const start = boll.p;
+  const dx = korgX - start.x, dz = -start.z, D = Math.hypot(dx, dz), h = RING_Y - start.y;
+  const vinkel = Math.atan(1 + 2 * h / D);
+  const Dm = D + 0.06;   // sikta en liten bit bakom mitten – då studsar korta skott oftare in
+  const vPerfekt = Math.sqrt(G * Dm * Dm / (2 * Math.cos(vinkel) ** 2 * (Dm * Math.tan(vinkel) - h)));
+  const fart = vPerfekt * faktor;
+  const rikt = Math.atan2(dx, dz) + sida;
+  const vh = fart * Math.cos(vinkel);
+  boll.v.set(Math.sin(rikt) * vh, fart * Math.sin(vinkel), Math.cos(rikt) * vh);
+  boll.snurr = -fart * 1.5;
+  läge = 'flyger'; boll.flygtid = 0;
+  ton(180, 0.08, 'triangle', 0.15);
+}
+
+// ----- Matchens turer -----
+function väntaSedan(sek, f) { läge = 'vänta'; vänta = sek; efterVänta = f; }
+function spelarTur() {
+  skytt = 'du'; skottklocka = SKOTTKLOCKA;
+  nyPlats(); laddaBoll(); uppdateraTavla();
+}
+function datorTur() {
+  skytt = 'dator';
+  nyPlats(); laddaBoll();
+  läge = 'block'; blockTid = 0; blockFörsökt = false;
+  blockStart = 0.45 + Math.random() * (0.85 - match.lag.zon - 0.45);   // var den gröna rutan börjar
+  $('block-zon').style.left = blockStart * 100 + '%'; $('block-zon').style.width = match.lag.zon * 100 + '%';
+  $('block-pil').style.background = '#fff';
+  $('block').classList.remove('dold');
+  uppdateraTavla();
+}
+function försökBlock() {
+  if (läge !== 'block' || blockFörsökt) return;
+  blockFörsökt = true;
+  const f = blockTid / BLOCKTID;
+  if (f >= blockStart && f <= blockStart + match.lag.zon) {
+    $('block').classList.add('dold');
+    boll.blockad = true; läge = 'flyger'; boll.flygtid = 0;
+    boll.v.set((Math.random() - 0.5) * 5, 2.5, 4); boll.snurr = 8;
+    meddela('BLOCK! 🖐', '#7dffb0', 1.2); jubel(0.5); vibrera([40, 30, 80]); ton(140, 0.15, 'square', 0.15);
+  } else {
+    $('block-pil').style.background = '#ff4d4d';
+    meddela(f < blockStart ? 'För tidigt!' : 'För sent!', '#ff9b9b', 0.8);
+  }
+}
+function datorSkjut() {
+  $('block').classList.add('dold');
+  const chans = klämma(match.lag.träff - Math.max(0, avstånd() - 4) * 0.035, 0.15, 0.95);
+  if (Math.random() < chans) kasta(1 + (Math.random() - 0.5) * 0.008, (Math.random() - 0.5) * 0.008);
+  else kasta(1 + (Math.random() < 0.5 ? -1 : 1) * (0.03 + Math.random() * 0.05), (Math.random() - 0.5) * 0.05);
+}
+// Ett skott är klart – vem anfaller nu?
+function nästaSteg() {
+  if (skytt === 'du') { väntaSedan(0.6, datorTur); return; }
+  match.runda++;
+  uppdateraTavla();
+  const r = match.runda;
+  if (r >= PERIODER * ANFALL) {
+    if (match.du !== match.dem) { väntaSedan(0.8, matchSlut); return; }
+    meddela(match.förl ? 'Fortfarande lika! 😱' : 'FÖRLÄNGNING! ⏱', '#ffd23f', 1.5);
+    match.förl = true; uppdateraTavla();
+    väntaSedan(1.6, spelarTur); return;
+  }
+  if (r % ANFALL === 0) { meddela(r === 6 ? 'Halvtid! Period 3 🏀' : 'Period ' + (r / ANFALL + 1) + ' 🏀', '#ffd23f', 1.4); väntaSedan(1.5, spelarTur); return; }
+  väntaSedan(0.3, spelarTur);
+}
+function matchSlut() {
+  läge = 'slut';
+  const vann = match.du > match.dem;
+  if (vann) { rekord.vinster = (rekord.vinster || 0) + 1; localStorage.setItem('spelhallen-basket', JSON.stringify(rekord)); jubel(0.7); setTimeout(() => jubel(0.6), 500); }
+  else ton(220, 0.9, 'sawtooth', 0.15);
+  $('slut-poäng').textContent = `${match.du} – ${match.dem}`;
+  $('slut-rubrik').textContent = vann ? 'DU VANN! 🏆' : 'Förlust 😕';
+  $('slut-text').textContent = vann ? `Du slog ${match.lag.namn}!` + (match.förl ? ' (efter förlängning)' : '') : `${match.lag.namn} vann. Försök igen!`;
+  $('tavla').classList.add('dold'); $('paus').classList.add('dold'); $('tips').classList.add('dold'); $('block').classList.add('dold');
+  visa('slut');
+}
+const klämma = (v, a, b) => Math.max(a, Math.min(b, v));
+
+
+// ===== Minibasket: 2 mot 2 på halvplan =====
+// Ditt lag (lag 0): du + en kompis. Lag 1: datorn. Tar försvaret bollen måste de ta ut den bakom trepoängslinjen innan de får göra poäng.
+const MINI_TID = 180, HOPP_V = 3.3, PLAN_X = 7.2, PLAN_Z0 = -1.4, PLAN_Z1 = 11.2;
+const MINI_PLATSER = [[-5, 4.2], [5, 4.2], [-6.2, 0.8], [6.2, 0.8], [0, 7.8], [-3, 7.2], [3, 7.2], [-2.3, 2.6], [2.3, 2.6]];
+const RETURPLATSER = [[-1.4, 1.6], [1.4, 1.6], [-0.8, 2.6], [0.8, 2.6]];
+const NOLL = { x: 0, z: 0 };
+let mini = null;
+const joy = { id: null, x0: 0, y0: 0, x: 0, y: 0 }, tangent = {};
+
+const avst = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function vinkelMot(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); }
+function springMot(s, mål, fart) {
+  const dx = mål.x - s.x, dz = mål.z - s.z, d = Math.hypot(dx, dz);
+  if (d < 0.15) return NOLL;
+  const f = Math.min(fart, d * 4);
+  return { x: dx / d * f, z: dz / d * f };
+}
+function närmsteMot(s) {
+  let o = null, d = 99;
+  for (const a of mini.sp) if (a.lag !== s.lag) { const e = avst(a, s); if (e < d) { d = e; o = a; } }
+  return { d, o };
+}
+function nySpelare(i) {
+  return { i, lag: i < 2 ? 0 : 1, du: i === 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, vy: 0, rikt: Math.PI, fas: 0,
+    skjuter: 0, hoppOm: 0, stjälCd: 0, mål: null, målTid: 0, snapp: -1, gubbe: gubbar[i] };
+}
+function ställ(s, x, z) { s.x = x; s.z = z; s.vx = s.vz = s.y = s.vy = 0; s.skjuter = 0; s.hoppOm = 0; s.mål = null; s.rikt = Math.atan2(-x, -z); }
+
+function startaMini(lag) {
+  startaLjud();
+  match = null; sistaLag = lag; sistaTyp = 'mini'; skytt = 'du'; iRad = 0; korgX = 0;
+  lagMat[1].color.set(lag.färg);
+  mini = { lag, tid: MINI_TID, poäng: [0, 0], sp: [0, 1, 2, 3].map(nySpelare), boll: 'hålls', ägare: null, anfall: 0, rensad: true,
+    frys: 0, guld: false, efterKorg: 0, mätare: -1, mätarTid: 0, hitOm: -1, skytt: null, skottLag: 0, skottFrån: 0,
+    passTill: null, passFrån: null, passMål: null, passNr: 0, lösTid: 0, knappar: '' };
+  gubbar.forEach(g => g.g.visible = true);
+  geBoll(0); mini.frys = 2.2;
+  läge = 'mini'; visa(null);
+  for (const id of ['tavla', 'paus', 'mini-kontroller', 'joy-tips']) $(id).classList.remove('dold');
+  $('skottmätare').classList.add('dold');
+  meddela('Mot ' + lag.namn + '! 🏀', '#fff', 1.8);
+  uppdateraMiniTavla(); uppdateraKnappar();
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+}
+
+// Laget får bollen uppe vid toppen (efter korg och i början)
+function geBoll(lag) {
+  const m = mini, anf = m.sp.filter(s => s.lag === lag), för = m.sp.filter(s => s.lag !== lag);
+  const sida = Math.random() < 0.5 ? -1 : 1;
+  const bärare = anf[0], kompis = anf[1];
+  ställ(bärare, 0, 8.6); ställ(kompis, sida * 4.6, 4.4);
+  ställ(för[0], 0, 7.3); ställ(för[1], sida * 3.8, 3.6);
+  m.boll = 'hålls'; m.ägare = bärare; m.anfall = lag; m.rensad = true; m.hållTid = 0; m.hitOm = -1; m.frys = 1.1; m.lösTid = 0;
+  m.mätare = -1; $('skottmätare').classList.add('dold');
+  boll.blockad = false; boll.poäng = false; boll.v.set(0, 0, 0);
+  bollIHand(bärare);
+}
+
+function bollIHand(s) {
+  const fx = Math.sin(s.rikt), fz = Math.cos(s.rikt);
+  if (s.skjuter > 0 || (s.du && mini.mätare >= 0)) { boll.p.set(s.x + fx * 0.15, 2.05 + s.y, s.z + fz * 0.15); return; }
+  if (Math.hypot(s.vx, s.vz) > 0.6) {   // dribbla bredvid sig
+    const studs = Math.abs(Math.sin(s.fas * 1.6));
+    boll.p.set(s.x + fx * 0.35 - fz * 0.28, 0.13 + studs * 0.85, s.z + fz * 0.35 + fx * 0.28);
+  } else boll.p.set(s.x + fx * 0.3, 1.1 + s.y, s.z + fz * 0.3);
+}
+
+function passa(från, till) {
+  const m = mini;
+  m.boll = 'pass'; m.ägare = null; m.passTill = till; m.passFrån = från; m.passNr++; boll.flygtid = 0; m.hitOm = -1;
+  const sx = från.x + Math.sin(från.rikt) * 0.3, sz = från.z + Math.cos(från.rikt) * 0.3, sy = 1.3;
+  const T = klämma(avst(från, till) / 11, 0.2, 0.9);
+  const tx = klämma(till.x + till.vx * T, -PLAN_X, PLAN_X), tz = klämma(till.z + till.vz * T, PLAN_Z0, PLAN_Z1), ty = 1.25;
+  m.passMål = { x: tx, z: tz };
+  boll.p.set(sx, sy, sz);
+  boll.v.set((tx - sx) / T, (ty - sy) / T + 0.5 * G * T, (tz - sz) / T);
+  boll.blockad = false; boll.poäng = false;
+  ton(300, 0.06, 'triangle', 0.1);
+}
+
+function försvarsReaktion(skytt, mänsklig) {
+  for (const o of mini.sp) {
+    if (o.lag === skytt.lag || o.du || avst(o, skytt) > 1.7) continue;
+    const chans = o.lag === 1 ? mini.lag.hopp : 0.35;
+    if (Math.random() < chans) o.hoppOm = mänsklig ? 0.25 + Math.random() * 0.4 : 0.05 + Math.random() * 0.15;
+  }
+}
+function börjaSkott(s) { s.skjuter = 0.38; s.vy = HOPP_V; försvarsReaktion(s, false); }
+
+// Bollen lämnar handen. mätarFel används bara när du skjuter.
+function släppSkott(s, mätarFel = 0) {
+  const m = mini;
+  if (m.ägare !== s) return;
+  const D = Math.hypot(s.x, s.z), störd = närmsteMot(s).d < 1.0;
+  boll.p.set(s.x + Math.sin(s.rikt) * 0.25, 2.25 + s.y, s.z + Math.cos(s.rikt) * 0.25);
+  m.boll = 'skott'; m.ägare = null; m.skytt = s; m.skottLag = s.lag; m.skottFrån = D; m.lösTid = 0;
+  boll.blockad = boll.poäng = boll.rörde = boll.skiva = false;
+  let faktor, sida;
+  if (s.du) {
+    faktor = 1 + mätarFel + (Math.random() - 0.5) * 0.003 * D / 4 + (störd ? (Math.random() - 0.5) * 0.03 : 0);
+    sida = (Math.random() - 0.5) * 0.006 + (störd ? (Math.random() - 0.5) * 0.03 : 0);
+  } else {
+    let chans = (s.lag === 1 ? m.lag.träff : 0.58) - Math.max(0, D - 4) * 0.035;
+    if (D < 1.8) chans += 0.15;
+    if (störd) chans *= 0.55;
+    const bra = Math.random() < klämma(chans, 0.1, 0.95);
+    faktor = bra ? 1 + (Math.random() - 0.5) * 0.008 : 1 + (Math.random() < 0.5 ? -1 : 1) * (0.03 + Math.random() * 0.05);
+    sida = bra ? (Math.random() - 0.5) * 0.008 : (Math.random() - 0.5) * 0.05;
+  }
+  kasta(faktor, sida);
+  läge = 'mini';
+}
+function mätarFel(v) { const d = v - 0.82; return Math.abs(d) <= 0.09 ? d * 0.04 : Math.sign(d) * (0.0036 + (Math.abs(d) - 0.09) * 0.25); }
+
+function stjäl(s) {
+  const m = mini;
+  m.ägare = s; m.anfall = s.lag; m.rensad = false; m.hållTid = 0; m.hitOm = -1; m.mätare = -1; $('skottmätare').classList.add('dold');
+  meddela(s.lag === 0 ? 'STÖLD! 💪' : 'De snodde bollen! 😮', s.lag === 0 ? '#7dffb0' : '#ff9b9b', 1);
+  if (s.lag === 0) vibrera(50);
+  ton(s.lag === 0 ? 700 : 200, 0.12, 'square', 0.1);
+}
+function tar(s) {
+  const m = mini, varPass = m.boll === 'pass', byte = s.lag !== m.anfall;
+  m.boll = 'hålls'; m.ägare = s; m.hållTid = 0; m.hitOm = -1; m.lösTid = 0;
+  if (byte) {
+    m.anfall = s.lag; m.rensad = false;
+    if (varPass) meddela(s.lag === 0 ? 'Snappad! 💪' : 'De snappade passningen! 😮', s.lag === 0 ? '#7dffb0' : '#ff9b9b', 1);
+    else if (s.lag === 0) meddela('Retur! Ta ut bollen ↩', '#fff', 1.2);
+  }
+  ton(160, 0.06, 'sine', 0.12);
+}
+function blocka(o) {
+  const m = mini, l = Math.hypot(boll.p.x, boll.p.z) || 1;
+  boll.blockad = true; m.boll = 'lös'; m.lösTid = 0;
+  boll.v.set(boll.p.x / l * 3 + (Math.random() - 0.5) * 3, 1.2, boll.p.z / l * 3);
+  meddela(o.lag === 0 ? 'BLOCK! 🖐' : 'Blockad! 😬', o.lag === 0 ? '#7dffb0' : '#ff9b9b', 1.1);
+  if (o.lag === 0) { jubel(0.5); vibrera([40, 30, 80]); }
+  ton(140, 0.15, 'square', 0.15);
+}
+
+function duStjäl() {
+  const m = mini, du = m.sp[0], h = m.ägare;
+  if (du.stjälCd > 0) return;
+  if (avst(du, h) > 1.25) { meddela('För långt bort!', '#ddd', 0.6); return; }
+  du.stjälCd = 1.1;
+  if (h.skjuter <= 0 && Math.random() < 0.3 - MATCHLAG.indexOf(m.lag) * 0.06) stjäl(du);
+  else meddela('Miss! ✋', '#ddd', 0.5);
+}
+
+// ----- Knapparna -----
+function skjutTryck() {
+  const m = mini; if (!m || läge !== 'mini') return;
+  startaLjud();
+  const du = m.sp[0];
+  if (m.frys > 0 || m.efterKorg > 0 || m.mätare >= 0) return;
+  if (m.boll === 'hålls' && m.ägare === du) {
+    if (!m.rensad) { meddela('Ta ut bollen bakom linjen först! ↩', '#fff', 1.2); return; }
+    m.mätare = 0; m.mätarTid = 0; $('skottmätare').classList.remove('dold');
+    försvarsReaktion(du, true);
+  } else if (du.y === 0) du.vy = HOPP_V;   // hoppa: blocka eller ta returer
+}
+function skjutSläpp() {
+  const m = mini; if (!m || m.mätare < 0) return;
+  const v = m.mätare; m.mätare = -1; $('skottmätare').classList.add('dold');
+  const du = m.sp[0];
+  if (m.ägare !== du || läge !== 'mini') return;
+  du.vy = HOPP_V;
+  släppSkott(du, mätarFel(v));
+  if (Math.abs(v - 0.82) <= 0.09) meddela('Perfekt släpp! 👌', '#7dffb0', 0.6);
+}
+function passaTryck() {
+  const m = mini; if (!m || läge !== 'mini' || m.frys > 0 || m.efterKorg > 0) return;
+  startaLjud();
+  const du = m.sp[0], kompis = m.sp[1];
+  if (m.boll !== 'hålls') return;
+  if (m.ägare === du) { if (m.mätare < 0) passa(du, kompis); }
+  else if (m.ägare === kompis) { if (m.hitOm < 0) { m.hitOm = 0.15; meddela('Hit med bollen! 👋', '#fff', 0.6); } }
+  else duStjäl();
+}
+function uppdateraKnappar() {
+  const m = mini, du = m.sp[0];
+  let skjut = ['🙌', 'Hoppa', false], pass = ['🤝', 'Passa', true];
+  if (m.boll === 'hålls' && m.ägare === du) skjut = ['🏀', 'Skjut', false];
+  else if (m.boll === 'hålls' && m.ägare.lag === 0) pass = ['👋', 'Hit!', false];
+  else if (m.boll === 'hålls') pass = ['✋', 'Stjäl', false];
+  if (m.boll === 'hålls' && m.ägare === du) pass[2] = false;
+  const nyckel = skjut.join() + pass.join();
+  if (nyckel === m.knappar) return;
+  m.knappar = nyckel;
+  $('knapp-skjut').innerHTML = `${skjut[0]}<small>${skjut[1]}</small>`;
+  $('knapp-passa').innerHTML = `${pass[0]}<small>${pass[1]}</small>`;
+  $('knapp-passa').classList.toggle('av', pass[2]);
+}
+function uppdateraMiniTavla() {
+  const m = mini;
+  $('poäng').textContent = `Du ${m.poäng[0]} – ${m.poäng[1]} ${m.lag.kort}`;
+  const t = Math.ceil(m.tid);
+  $('tid').textContent = m.guld ? '⚡' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  $('eld').textContent = m.boll === 'hålls' && m.anfall === 0 && !m.rensad ? '↩ Ta ut!' : '';
+}
+
+// ----- Datorspelarna -----
+function vaktar(s) {
+  const sp = mini.sp;
+  if (s.lag === 1) return s.i === 2 ? sp[0] : sp[1];
+  return avst(sp[2], sp[0]) > avst(sp[3], sp[0]) ? sp[2] : sp[3];   // kompisen tar den som du inte är nära
+}
+function aiMedBoll(s, dt) {
+  const m = mini;
+  m.hållTid += dt;
+  const D = Math.hypot(s.x, s.z) || 0.01;
+  const fart = s.lag === 1 ? 4.2 * m.lag.fart : 4.3;
+  const kompis = m.sp.find(o => o.lag === s.lag && o !== s);
+  if (s.lag === 0 && m.hitOm >= 0) { m.hitOm -= dt; if (m.hitOm < 0) { passa(s, kompis); return NOLL; } }
+  if (!m.rensad) return springMot(s, { x: klämma(s.x / D * 7.4, -6.9, 6.9), z: Math.max(1.5, s.z / D * 7.4) }, fart);
+  const nära = närmsteMot(s), kompisFri = närmsteMot(kompis).d;
+  const ok = m.hållTid > 0.5;
+  if (D < 1.8 || (ok && D < 6.3 && nära.d > 1.6 && Math.random() < dt * 2.5) ||
+      (m.hållTid > 1.8 && D < 5.5 && Math.random() < dt * 1.2) ||
+      (ok && D > 6.85 && D < 7.8 && nära.d > 2.2 && Math.random() < dt * 0.8) || m.hållTid > 4.5) { börjaSkott(s); return NOLL; }
+  if (m.hållTid > 0.7 && nära.d < 1.1 && kompisFri > 1.8 && Math.random() < dt * (kompis.du ? 2.5 : 1.5)) { passa(s, kompis); return NOLL; }
+  // Driv mot korgen och väj för försvararen
+  let mx = s.x * 0.15, mz = 1.3;
+  if (nära.o && nära.d < 1.6) {
+    const ax = s.x - nära.o.x, az = s.z - nära.o.z, al = Math.hypot(ax, az) || 1;
+    const sx = -az / al, sz = ax / al, tecken = (sx * (mx - s.x) + sz * (mz - s.z)) >= 0 ? 1 : -1;
+    mx = s.x + sx * tecken * 2 + (mx - s.x) * 0.3; mz = s.z + sz * tecken * 2 + (mz - s.z) * 0.3;
+  }
+  return springMot(s, { x: mx, z: mz }, fart);
+}
+function aiRörelse(s, dt) {
+  const m = mini;
+  if (s.skjuter > 0) { s.skjuter -= dt; if (s.skjuter <= 0) släppSkott(s); return NOLL; }
+  const fart = s.lag === 1 ? 4.5 * m.lag.fart : 4.7;
+  let mål;
+  if (m.boll === 'lös' || (m.boll === 'skott' && boll.flygtid > 0.5 && !boll.poäng)) {
+    const kompis = m.sp.find(o => o.lag === s.lag && o !== s);
+    mål = avst(s, boll.p) <= avst(kompis, boll.p) ? { x: boll.p.x, z: boll.p.z } : { x: boll.p.x * 0.4, z: 6 };
+  } else if (m.boll === 'skott') {
+    const [x, z] = RETURPLATSER[s.i]; mål = { x, z };
+  } else if (s.lag === m.anfall) {
+    if (m.ägare === s) return aiMedBoll(s, dt);
+    if (m.boll === 'pass' && m.passTill === s) mål = m.passMål;
+    else {
+      s.målTid -= dt;
+      const bh = m.ägare || boll.p;
+      if (!s.mål || s.målTid <= 0) {
+        let bäst = null, bv = -1;
+        for (const [x, z] of MINI_PLATSER) { const d = Math.hypot(x - bh.x, z - bh.z); if (d < 3) continue; const v = d + Math.random() * 3; if (v > bv) { bv = v; bäst = { x, z }; } }
+        s.mål = bäst || { x: -bh.x, z: 5 }; s.målTid = 2.5 + Math.random() * 2;
+      }
+      mål = s.mål;
+    }
+  } else {
+    // Försvar: stå mellan din gubbe och korgen
+    const g = vaktar(s), l = Math.hypot(g.x, g.z) || 1, hb = g === m.ägare ? 0.9 : 1.6;
+    mål = { x: g.x - g.x / l * hb, z: g.z - g.z / l * hb };
+    if (g === m.ägare && m.boll === 'hålls' && g.skjuter <= 0 && !(g.du && m.mätare >= 0) && avst(s, g) < 1.0 && s.stjälCd <= 0) {
+      s.stjälCd = 1.3;
+      if (Math.random() < (s.lag === 1 ? m.lag.stjäl : 0.18)) stjäl(s);
+    }
+  }
+  return springMot(s, mål, fart);
+}
+function duRörelse(s) {
+  const m = mini;
+  if (m.mätare >= 0) return NOLL;
+  let jx = 0, jz = 0;
+  if (joy.id !== null) { jx = (joy.x - joy.x0) / 55; jz = (joy.y - joy.y0) / 55; }
+  if (tangent.v) jx -= 1; if (tangent.h) jx += 1; if (tangent.u) jz -= 1; if (tangent.n) jz += 1;
+  const l = Math.hypot(jx, jz);
+  if (l < 0.12) return NOLL;
+  const f = (m.ägare === s ? 4.6 : 5.2) * Math.min(1, l) / l;
+  return { x: jx * f, z: jz * f };
+}
+
+// ----- Bollen -----
+function stegaFysik(dt) { let kvar = dt; while (kvar > 0) { const st = Math.min(1 / 240, kvar); fysik(st); kvar -= st; } }
+function bollLogik(dt) {
+  const m = mini;
+  if (m.boll === 'hålls') {
+    bollIHand(m.ägare);
+    if (!m.rensad && Math.hypot(m.ägare.x, m.ägare.z) > 6.85) {
+      m.rensad = true;
+      if (m.ägare.lag === 0) meddela('Rensad! ✅ Nu kan ni göra poäng', '#7dffb0', 1.1);
+    }
+    return;
+  }
+  stegaFysik(dt);
+  boll.flygtid += dt; m.lösTid += dt;
+  if (boll.poäng) return;
+  if (m.boll === 'skott' && !boll.blockad && boll.flygtid < 0.4) {
+    for (const o of m.sp) if (o.lag !== m.skottLag && o.y > 0.12 && Math.hypot(o.x - boll.p.x, o.z - boll.p.z) < 0.85 && boll.p.y < 2.3 + o.y + 0.55) { blocka(o); return; }
+  }
+  for (const s of m.sp) {
+    if (m.boll === 'skott' && (boll.flygtid < 0.3 || (s === m.skytt && boll.flygtid < 1))) continue;
+    if (m.boll === 'pass' && s === m.passFrån && boll.flygtid < 0.4) continue;
+    const d = Math.hypot(s.x - boll.p.x, s.z - boll.p.z);
+    if (d < 0.6 && boll.p.y < 2.2 + s.y) {
+      if (m.boll === 'pass' && s.lag !== m.passFrån.lag) { if (s.snapp === m.passNr) continue; s.snapp = m.passNr; if (Math.random() > 0.5) continue; }
+      tar(s); return;
+    }
+  }
+  if (m.boll === 'pass' && boll.flygtid > 1.6) m.boll = 'lös';
+  if (m.boll === 'skott' && boll.p.y < 2.0 && boll.v.y < 0) m.boll = 'lös';
+  if (m.lösTid > 8) { meddela('Bollen fastnade – ny boll', '#ddd', 1); geBoll(1 - m.anfall); }   // säkerhet
+}
+function miniKorg() {
+  const m = mini;
+  boll.poäng = true;
+  const p = m.skottFrån > 6.75 ? 3 : 2;
+  m.poäng[m.skottLag] += p;
+  nätGung = 1;
+  boll.rörde ? ringLjud() : swishLjud();
+  if (m.skottLag === 0) {
+    jubel(0.5); vibrera(60);
+    meddela((p === 3 ? 'TREPOÄNGARE! +3' : 'KORG! +2') + (m.skytt.du ? '' : ' 🤝'), p === 3 ? '#ff9b2b' : '#ffd23f');
+  } else meddela(`${m.lag.kort} gör ${p} 😬`, '#ff9b9b');
+  m.efterKorg = 1.3;
+  uppdateraMiniTavla();
+}
+function tidSlut() {
+  const m = mini;
+  if (m.poäng[0] !== m.poäng[1]) { miniSlut(); return; }
+  m.guld = true; m.frys = 1.6;
+  meddela('Lika! Nästa korg vinner! ⚡', '#ffd23f', 1.8);
+  geBoll(Math.random() < 0.5 ? 0 : 1); m.frys = 1.8;
+  uppdateraMiniTavla();
+}
+function miniSlut() {
+  const m = mini;
+  läge = 'slut';
+  const vann = m.poäng[0] > m.poäng[1];
+  if (vann) { rekord.vinster = (rekord.vinster || 0) + 1; localStorage.setItem('spelhallen-basket', JSON.stringify(rekord)); jubel(0.7); setTimeout(() => jubel(0.6), 500); }
+  else ton(220, 0.9, 'sawtooth', 0.15);
+  $('slut-poäng').textContent = `${m.poäng[0]} – ${m.poäng[1]}`;
+  $('slut-rubrik').textContent = vann ? 'DU VANN! 🏆' : 'Förlust 😕';
+  $('slut-text').textContent = vann ? `Ni slog ${m.lag.namn}!` + (m.guld ? ' (med guldkorg ⚡)' : '') : `${m.lag.namn} vann. Försök igen!`;
+  for (const id of ['tavla', 'paus', 'mini-kontroller', 'joy-tips', 'skottmätare']) $(id).classList.add('dold');
+  joy.id = null;
+  visa('slut');
+}
+
+function miniTick(dt) {
+  const m = mini;
+  if (m.mätare >= 0) {
+    m.mätare = Math.min(1, m.mätare + dt / 0.9); m.mätarTid += dt;
+    $('mätar-fyll').style.height = m.mätare * 100 + '%';
+    if (m.mätarTid > 1.6) skjutSläpp();
+  }
+  if (m.efterKorg > 0) {
+    m.efterKorg -= dt; stegaFysik(dt);
+    if (m.efterKorg <= 0) {
+      if (m.guld) { miniSlut(); return; }
+      if (m.tid <= 0) { tidSlut(); return; }
+      geBoll(1 - m.skottLag);
+    }
+    return;
+  }
+  if (m.frys > 0) { m.frys -= dt; if (m.boll === 'hålls') bollIHand(m.ägare); uppdateraKnappar(); return; }
+  // Klockan
+  if (!m.guld && m.tid > 0) {
+    const förr = Math.ceil(m.tid);
+    m.tid = Math.max(0, m.tid - dt);
+    const nu = Math.ceil(m.tid);
+    if (nu !== förr) { uppdateraMiniTavla(); if (nu <= 5 && nu > 0) ton(880, 0.1, 'square', 0.08); if (nu === 60) meddela('1 minut kvar! ⏱', '#ffd23f', 1.3); }
+  }
+  if (!m.guld && m.tid <= 0 && m.boll !== 'skott') { ton(300, 0.8, 'sawtooth', 0.15); tidSlut(); return; }
+  // Spelarna springer
+  for (const s of m.sp) {
+    s.stjälCd = Math.max(0, s.stjälCd - dt);
+    if (s.hoppOm > 0) { s.hoppOm -= dt; if (s.hoppOm <= 0 && s.y === 0) s.vy = HOPP_V; }
+    if (s.y > 0 || s.vy > 0) { s.vy -= G * dt; s.y += s.vy * dt; if (s.y <= 0) { s.y = 0; s.vy = 0; } }
+    const ön = s.du ? duRörelse(s) : aiRörelse(s, dt);
+    if (läge !== 'mini') return;
+    const a = Math.min(1, dt * (s.y > 0 ? 2 : 10));
+    s.vx += (ön.x - s.vx) * a; s.vz += (ön.z - s.vz) * a;
+    s.x = klämma(s.x + s.vx * dt, -PLAN_X, PLAN_X); s.z = klämma(s.z + s.vz * dt, PLAN_Z0, PLAN_Z1);
+    const fart = Math.hypot(s.vx, s.vz);
+    s.fas += fart * dt * 2.4;
+    if (fart > 0.4) s.rikt = vinkelMot(s.rikt, Math.atan2(s.vx, s.vz), dt * 12);
+    else if (m.ägare === s) s.rikt = vinkelMot(s.rikt, Math.atan2(-s.x, -s.z), dt * 10);
+  }
+  // Spelarna knuffas isär så de inte går igenom varandra
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+    const a = m.sp[i], b = m.sp[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+    if (d < 0.62 && d > 1e-4) { const k = (0.62 - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
+  }
+  bollLogik(dt);
+  uppdateraKnappar();
+  if (Math.random() < dt * 4) uppdateraMiniTavla();
+}
+
+// Fysiken för bollen (räknas 240 gånger i sekunden)
+const tmp = new THREE.Vector3(), n = new THREE.Vector3();
+function fysik(dt) {
+  const p = boll.p, v = boll.v;
+  const förraY = p.y;
+  v.y -= G * dt;
+  p.addScaledVector(v, dt);
+  // Ringen (en ring av metall runt ringens mitt)
+  const rx = p.x - korgX, rz = p.z, hl = Math.hypot(rx, rz);
+  if (hl > 1e-6 && Math.abs(p.y - RING_Y) < 0.3) {
+    tmp.set(korgX + rx / hl * RING_R, RING_Y, rz / hl * RING_R);   // närmaste punkt på ringen
+    n.subVectors(p, tmp); const d = n.length();
+    if (d < BOLL_R + RÖR_R && d > 0) {
+      n.divideScalar(d);
+      p.copy(tmp).addScaledVector(n, BOLL_R + RÖR_R);
+      const vn = v.dot(n);
+      if (vn < 0) { v.addScaledVector(n, -1.55 * vn); v.multiplyScalar(0.88); if (-vn > 0.6) ringLjud(); }
+      boll.rörde = true;
+    }
+  }
+  // Skivan
+  if (v.z < 0 && p.z - BOLL_R < SKIVA_Z && p.z > SKIVA_Z - 0.3 && Math.abs(p.x - korgX) < 0.9 + BOLL_R * 0.5 && p.y > 2.9 && p.y < 3.95) {
+    p.z = SKIVA_Z + BOLL_R; v.z = -v.z * 0.55; v.x *= 0.8; boll.skiva = true; boll.rörde = true;
+    ton(160, 0.1, 'square', 0.08);
+  }
+  // Stolpen bakom
+  if (p.z < -2.3 && p.z > -2.9 && Math.abs(p.x - korgX) < 0.3 && p.y < 3.6) { p.z = -2.3; v.z = Math.abs(v.z) * 0.4; }
+  // Golvet
+  if (p.y < BOLL_R) {
+    p.y = BOLL_R;
+    if (v.y < -1) studsLjud(-v.y);
+    v.y = -v.y * 0.68; v.x *= 0.86; v.z *= 0.86;
+  }
+  if (mini) {   // planens kanter
+    if (Math.abs(p.x) > 7.4) { p.x = Math.sign(p.x) * 7.4; v.x *= -0.5; }
+    if (p.z > 11.6) { p.z = 11.6; v.z = -Math.abs(v.z) * 0.5; }
+    if (p.z < -1.6) { p.z = -1.6; v.z = Math.abs(v.z) * 0.5; }
+  }
+  // Gick bollen ner genom ringen?
+  if (!boll.poäng && förraY >= RING_Y && p.y < RING_Y && v.y < 0 && Math.hypot(p.x - korgX, p.z) < RING_R - 0.04) korgGjord();
+}
+
+function korgGjord() {
+  if (boll.blockad) return;
+  if (mini) { miniKorg(); return; }
+  boll.poäng = true;
+  const tre = avstånd() > 6.75;
+  let p = tre ? 3 : 2;
+  const swish = !boll.rörde;
+  if (swish) p += 1;
+  nätGung = 1;
+  if (skytt === 'dator') {
+    match.dem += p;
+    swish ? swishLjud() : ringLjud();
+    meddela(`${match.lag.kort} gör ${p} 😬`, '#ff9b9b');
+    uppdateraTavla(); return;
+  }
+  iRad++;
+  if (iRad >= 3 && !match) p *= 2;   // i form: dubbla poäng (inte i match)
+  if (match) match.du += p;
+  else poäng += p;         // skott som var i luften när tiden tog slut räknas också
+  nätGung = 1;
+  swish ? swishLjud() : ringLjud();
+  jubel(iRad >= 3 ? 0.6 : 0.35);
+  vibrera(iRad >= 3 ? [60, 40, 90] : 60);
+  const text = (swish ? 'SWISH! ' : tre ? 'TREPOÄNGARE! ' : 'KORG! ') + '+' + p;
+  meddela(iRad === 3 && !match ? '🔥 I FORM! ' + text : text, iRad >= 3 ? '#ff9b2b' : swish ? '#7dffb0' : '#ffd23f');
+  uppdateraTavla();
+}
+
+// Är skottet klart? Då kommer nästa boll.
+function kollaSkott(dt) {
+  boll.flygtid += dt;
+  const vila = boll.p.y < 0.3 && Math.abs(boll.v.y) < 1.5;
+  const klart = boll.blockad ? boll.flygtid > 1.3 : boll.poäng ? boll.flygtid > 1.6 || (vila && boll.flygtid > 1.0) : boll.flygtid > 3 || (boll.flygtid > 1.2 && vila && boll.p.z > 0.5) || boll.p.z > 14 || Math.abs(boll.p.x) > 12;
+  if (!klart) return;
+  if (skytt === 'dator') {
+    if (!boll.poäng && !boll.blockad) meddela('Miss! 😅', '#7dffb0', 0.8);
+    nästaSteg(); return;
+  }
+  if (!boll.poäng) {
+    if (iRad >= 3 && !match) meddela('Elden slocknade 💨', '#ccc');
+    else if (!meddTimer) meddela(boll.rörde ? 'Nära!' : 'Miss', '#ddd', 0.7);
+    iRad = 0; uppdateraTavla();
+  }
+  if (match) { nästaSteg(); return; }
+  if (!träning && tid <= 0) { slut(); return; }
+  nyPlats(); laddaBoll();
+}
+
+function slut() {
+  läge = 'slut';
+  ton(220, 0.9, 'sawtooth', 0.15);
+  const nytt = poäng > rekord.rekord;
+  if (nytt) { rekord.rekord = poäng; localStorage.setItem('spelhallen-basket', JSON.stringify(rekord)); setTimeout(() => jubel(0.6), 300); }
+  $('slut-poäng').textContent = poäng + ' poäng';
+  $('slut-rubrik').textContent = nytt ? 'NYTT REKORD! 🏅' : 'Tiden är ute! ⏰';
+  $('slut-text').textContent = nytt ? 'Du slog ditt gamla rekord!' : `Ditt rekord: ${rekord.rekord} poäng`;
+  $('tavla').classList.add('dold'); $('paus').classList.add('dold'); $('tips').classList.add('dold');
+  visa('slut');
+}
+
+function tick(dt) {
+  if (meddTimer > 0) { meddTimer -= dt; if (meddTimer <= 0) { meddTimer = 0; $('meddelande').classList.remove('syns'); } }
+  nätGung = Math.max(0, nätGung - dt * 1.5);
+  if (läge === 'meny' || läge === 'paus' || läge === 'slut') return;
+  if (läge === 'mini') { miniTick(dt); return; }
+  if (läge === 'nedräkning') {
+    const förr = Math.ceil(nedräkning);
+    nedräkning -= dt;
+    const nu = Math.ceil(nedräkning);
+    if (nu !== förr) { if (nu > 0) { meddela(String(nu), '#fff', 0.8); ton(520, 0.15, 'square', 0.1); } else { meddela('KÖR! 🏀', '#ffd23f', 0.8); ton(1040, 0.3, 'square', 0.1); } }
+    if (nedräkning <= 0) läge = 'redo';
+    return;
+  }
+  if (läge === 'vänta') {
+    vänta -= dt;
+    if (vänta <= 0) { const f = efterVänta; efterVänta = null; if (f) f(); }
+    return;
+  }
+  if (match) {
+    if (läge === 'redo') {   // skottklockan
+      const förr = Math.ceil(skottklocka);
+      skottklocka = Math.max(0, skottklocka - dt);
+      const nu = Math.ceil(skottklocka);
+      $('tid').textContent = nu;
+      if (nu !== förr && nu <= 3 && nu > 0) ton(880, 0.1, 'square', 0.08);
+      if (skottklocka <= 0) { iRad = 0; meddela('Skottklockan! ⏱', '#ccc', 1.2); väntaSedan(1.2, datorTur); return; }
+      handPlats(boll.p);
+    }
+    if (läge === 'block') {
+      blockTid += dt;
+      handPlats(boll.p); boll.p.y += Math.min(1, blockTid / BLOCKTID) * 0.35;   // motståndaren lyfter bollen
+      $('block-pil').style.left = Math.min(1, blockTid / BLOCKTID) * 100 + '%';
+      if (blockTid >= BLOCKTID) datorSkjut();
+    }
+  }
+  // Klockan
+  if (!träning && !match && tid > 0) {
+    const förr = Math.ceil(tid);
+    tid = Math.max(0, tid - dt);
+    const nu = Math.ceil(tid);
+    $('tid').textContent = nu;
+    if (nu !== förr && nu <= 5 && nu > 0) ton(880, 0.1, 'square', 0.08);
+    if (förr > 20 && nu <= 20) meddela('Korgen börjar röra sig! 👀', '#7dd3ff', 1.6);
+    if (tid <= 0 && läge === 'redo') { slut(); return; }
+  }
+  // Sista 20 sekunderna glider korgen fram och tillbaka
+  if (!träning && !match && tid < 20) { korgTid += dt; korgX = Math.sin(korgTid * Math.PI * 2 / 5) * 0.7; }
+  if (läge === 'redo') handPlats(boll.p);
+  if (läge === 'flyger') {
+    const STEG = 1 / 240;
+    let kvar = dt;
+    while (kvar > 0) { const s = Math.min(STEG, kvar); fysik(s); kvar -= s; }
+    kollaSkott(dt);
+  }
+}
+
+// ===== Svep =====
+const spår = $('spår'), penna = spår.getContext('2d');
+let svep = null;
+spår.style.pointerEvents = 'none';
+duk.addEventListener('pointerdown', e => {
+  startaLjud();
+  if (läge === 'block') { försökBlock(); return; }
+  if (läge === 'mini') {
+    if (joy.id === null && e.clientX < W * 0.62) { joy.id = e.pointerId; joy.x0 = joy.x = e.clientX; joy.y0 = joy.y = e.clientY; $('joy-tips').classList.add('dold'); }
+    return;
+  }
+  if (läge !== 'redo' && läge !== 'flyger' && läge !== 'nedräkning') return;
+  svep = { id: e.pointerId, x0: e.clientX, y0: e.clientY, punkter: [[e.clientX, e.clientY]], t0: performance.now() };
+});
+duk.addEventListener('pointermove', e => {
+  if (e.pointerId === joy.id) {
+    joy.x = e.clientX; joy.y = e.clientY;
+    const dx = joy.x - joy.x0, dy = joy.y - joy.y0, l = Math.hypot(dx, dy);
+    if (l > 70) { joy.x0 += dx / l * (l - 70); joy.y0 += dy / l * (l - 70); }   // basen följer med fingret
+    return;
+  }
+  if (!svep || e.pointerId !== svep.id) return;
+  svep.punkter.push([e.clientX, e.clientY]);
+  if (svep.punkter.length > 30) svep.punkter.shift();
+});
+function släpp(e) {
+  if (e.pointerId === joy.id) { joy.id = null; return; }
+  if (!svep || e.pointerId !== svep.id) return;
+  const dy = svep.y0 - e.clientY, dx = e.clientX - svep.x0;
+  svep = null;
+  if (dy < 25 || läge !== 'redo') return;
+  skjut(dy / innerHeight, Math.atan2(dx, dy) * 0.5);
+}
+duk.addEventListener('pointerup', släpp);
+duk.addEventListener('pointercancel', () => { svep = null; joy.id = null; });
+{
+  const ks = $('knapp-skjut'), kp = $('knapp-passa');
+  ks.addEventListener('pointerdown', e => { e.preventDefault(); skjutTryck(); });
+  for (const h of ['pointerup', 'pointercancel', 'pointerleave']) ks.addEventListener(h, skjutSläpp);
+  kp.addEventListener('pointerdown', e => { e.preventDefault(); passaTryck(); });
+  for (const k of [ks, kp]) k.addEventListener('contextmenu', e => e.preventDefault());
+}
+const PILAR = { ArrowLeft: 'v', a: 'v', ArrowRight: 'h', d: 'h', ArrowUp: 'u', w: 'u', ArrowDown: 'n', s: 'n' };
+addEventListener('keyup', e => { if (PILAR[e.key]) tangent[PILAR[e.key]] = false; if (e.key === ' ' && mini) skjutSläpp(); });
+
+// Datorns tangentbord: mellanslag = perfekt skott (för att prova)
+addEventListener('keydown', e => {
+  if (läge === 'mini') {
+    if (PILAR[e.key]) { tangent[PILAR[e.key]] = true; e.preventDefault(); }
+    if (e.key === ' ' && !e.repeat) { skjutTryck(); e.preventDefault(); }
+    if ((e.key === 'e' || e.key === 'x') && !e.repeat) passaTryck();
+  } else if (e.key === ' ') { startaLjud(); läge === 'block' ? försökBlock() : skjut(0.35, 0); } if (e.key === 'Escape') pausa(); });
+
+function pausa() {
+  if (läge === 'mini') { skjutSläpp(); joy.id = null; for (const k in tangent) tangent[k] = false; }
+  if (['redo', 'flyger', 'nedräkning', 'block', 'vänta', 'mini'].includes(läge)) { förePaus = läge; läge = 'paus'; visa('pausruta'); }
+}
+$('paus').onclick = pausa;
+$('fortsätt').onclick = () => { visa(null); läge = förePaus; };
+$('avsluta').onclick = () => tillMeny();
+$('starta').onclick = () => starta(false);
+$('träna').onclick = () => starta(true);
+$('igen').onclick = () => sistaTyp === 'mini' ? startaMini(sistaLag) : starta(träning, sistaLag);
+function visaMatchval(typ) {
+  valTyp = typ;
+  $('matchval-rubrik').textContent = typ === 'mini' ? '🏃 Match 2 mot 2' : '🎯 Skyttematch';
+  $('matchval-text').innerHTML = typ === 'mini'
+    ? 'Du och din kompis mot två datorspelare på halvplan. 3 minuter!<br>👈 Dra på vänster sida för att springa.<br>🏀 <b>Håll in Skjut</b> och släpp när mätaren är i det gröna.<br>Tar ni bollen från dem måste ni först <b>ta ut den bakom trepoängslinjen</b>.'
+    : 'Du och motståndarna turas om att anfalla.<br>4 perioder med 3 anfall var – mest poäng vinner!<br>Du har ⏱ 8 sekunder på dig att skjuta.<br>När de skjuter: tryck i rätt stund för att <b>blocka</b> 🖐';
+  visa('matchval');
+}
+$('mini').onclick = () => visaMatchval('mini');
+$('match').onclick = () => visaMatchval('skytte');
+$('match-tillbaka').onclick = () => visa('meny');
+for (const lag of MATCHLAG) {
+  const b = document.createElement('button');
+  b.style.setProperty('--f', lag.färg);
+  b.innerHTML = `${lag.namn}<small>${lag.nivå}</small>`;
+  b.onclick = () => valTyp === 'mini' ? startaMini(lag) : starta(false, lag);
+  $('lagknappar').append(b);
+}
+$('till-meny').onclick = () => tillMeny();
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); });
+function tillMeny() {
+  läge = 'meny'; visa('meny');
+  $('tavla').classList.add('dold'); $('paus').classList.add('dold'); $('tips').classList.add('dold'); $('block').classList.add('dold');
+  match = null; skytt = 'du';
+  mini = null; joy.id = null; gubbar.forEach(g => g.g.visible = false);
+  for (const id of ['mini-kontroller', 'joy-tips', 'skottmätare']) $(id).classList.add('dold');
+  $('rekord').textContent = [rekord.rekord ? `🏅 Ditt rekord: ${rekord.rekord} poäng` : '', rekord.vinster ? `🏆 Vunna matcher: ${rekord.vinster}` : ''].filter(Boolean).join(' · ');
+  korgX = 0; plats = PLATSER[0]; laddaBoll(); läge = 'meny';
+}
+
+// ===== Rita =====
+let W = 0, H = 0;
+function storlek() {
+  W = innerWidth; H = innerHeight;
+  renderer.setSize(W, H);
+  kam.aspect = W / H;
+  kam.fov = W < H ? 62 : 46;   // mobilen på höjden: se lite mer
+  kam.updateProjectionMatrix();
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  spår.width = W * dpr; spår.height = H * dpr; spår.style.width = W + 'px'; spår.style.height = H + 'px';
+  penna.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', storlek);
+
+const önskadKam = new THREE.Vector3(), önskatMål = new THREE.Vector3();
+function rita(t) {
+  korg.position.x = korgX;
+  uppdateraNät(t);
+  // Kameran står bakom den som skjuter och tittar mot korgen
+  const dx = korgX * 0.5 - plats[0], dz = -plats[1], l = Math.hypot(dx, dz);
+  önskadKam.set(plats[0] - dx / l * 1.9, 2.2, plats[1] - dz / l * 1.9);
+  önskatMål.set(korgX * 0.5 + plats[0] * 0.08, W < H ? 2.75 : 2.5, 0);
+  if (skytt === 'dator' && match) {   // när motståndaren skjuter: kameran från sidan
+    const ux = dx / l, uz = dz / l;
+    let px = -uz, pz = ux;
+    if (px * plats[0] > 0) { px = -px; pz = -pz; }   // ställ kameran in mot mitten av planen
+    önskadKam.set(klämma(plats[0] - ux * 3.4 + px * 1.4, -7.5, 7.5), 2.9, Math.min(11, plats[1] - uz * 3.4 + pz * 1.4));
+    önskatMål.set(plats[0] + ux * 2.2, 2.1, plats[1] + uz * 2.2);
+  }
+  if (mini) {   // kameran följer dig snett uppifrån, bakom
+    const du = mini.sp[0], port = W < H;
+    önskadKam.set(du.x * 0.55, port ? 7.4 : 5.8, Math.min(du.z + (port ? 8.4 : 7.4), 17));
+    önskatMål.set(du.x * 0.7, 0.8, du.z - (port ? 3.4 : 2.2));
+    for (const s of mini.sp) {
+      const gb = s.gubbe, fart = Math.hypot(s.vx, s.vz);
+      gb.g.position.set(s.x, 0, s.z); gb.g.rotation.y = s.rikt; gb.kropp.position.y = s.y;
+      const sv = Math.sin(s.fas * 1.6) * Math.min(1, fart / 3) * 0.8;
+      gb.ben[0].rotation.x = s.y > 0 ? 0.3 : sv; gb.ben[1].rotation.x = s.y > 0 ? -0.2 : -sv;
+      const upp = s.skjuter > 0 || (s.du && mini.mätare >= 0) || s.y > 0.05;
+      const försvar = mini.boll === 'hålls' && s.lag !== mini.anfall;
+      for (let k = 0; k < 2; k++) {
+        const arm = gb.armar[k];
+        if (upp) { arm.rotation.set(-2.8, 0, 0); continue; }
+        if (mini.ägare === s && k === 0) { arm.rotation.set(-0.5, 0, 0); continue; }
+        arm.rotation.set(k ? sv * 0.8 : -sv * 0.8, 0, försvar ? (k ? 0.7 : -0.7) : 0);
+      }
+    }
+  }
+  if (läge === 'meny') { önskadKam.set(Math.sin(t / 4000) * 3, 3.2, 7.5); önskatMål.set(0, 2.4, 0); }
+  kamPos.lerp(önskadKam, 0.08); kamMål.lerp(önskatMål, 0.08);
+  kam.position.copy(kamPos); kam.lookAt(kamMål);
+  // Bollen
+  boll3d.position.copy(boll.p);
+  if (läge === 'flyger' || (mini && mini.boll !== 'hålls')) boll3d.rotation.x += boll.snurr * 0.016; else boll3d.rotation.set(0.3, 0, 0);
+  skugga.position.set(boll.p.x, 0.012, boll.p.z);
+  skugga.scale.setScalar(Math.max(0.4, 1.6 - boll.p.y * 0.3));
+  skugga.material.opacity = Math.max(0.08, 0.4 - boll.p.y * 0.08);
+  händer.visible = skytt === 'du' && (läge === 'redo' || läge === 'nedräkning');
+  motståndare.visible = skytt === 'dator' && !!match && läge !== 'meny';
+  if (motståndare.visible) { motståndare.position.set(plats[0], 0, plats[1]); motståndare.lookAt(korgX, 0, 0); }
+  if (händer.visible) { händer.position.copy(boll.p).add(new THREE.Vector3(0, -0.05, 0)); händer.lookAt(korgX, boll.p.y, 0); händer.rotateY(Math.PI); }
+  // Publiken hoppar när du är i form
+  publik.position.y = (iRad >= 3 || nätGung > 0.4) ? Math.abs(Math.sin(t / 120)) * 0.15 : 0;
+  renderer.render(scen, kam);
+  // Svepet ritas som ett ljust streck
+  penna.clearRect(0, 0, W, H);
+  if (mini && joy.id !== null && läge === 'mini') {
+    penna.fillStyle = 'rgba(255,255,255,.15)'; penna.strokeStyle = 'rgba(255,255,255,.6)'; penna.lineWidth = 3;
+    penna.beginPath(); penna.arc(joy.x0, joy.y0, 60, 0, Math.PI * 2); penna.fill(); penna.stroke();
+    let dx = joy.x - joy.x0, dy = joy.y - joy.y0; const l = Math.hypot(dx, dy); if (l > 55) { dx *= 55 / l; dy *= 55 / l; }
+    penna.fillStyle = 'rgba(255,210,63,.85)'; penna.beginPath(); penna.arc(joy.x0 + dx, joy.y0 + dy, 28, 0, Math.PI * 2); penna.fill();
+  }
+  if (svep && svep.punkter.length > 1) {
+    penna.lineCap = 'round'; penna.lineJoin = 'round';
+    penna.strokeStyle = 'rgba(255, 220, 120, .7)'; penna.lineWidth = 10;
+    penna.beginPath(); svep.punkter.forEach(([x, y], i) => i ? penna.lineTo(x, y) : penna.moveTo(x, y)); penna.stroke();
+  }
+}
+
+let förra = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - förra) / 1000 || 0); förra = t;
+  tick(dt);
+  rita(t);
+}
+window.basketTest = { startaMini, skjutTryck, skjutSläpp, passaTryck, tangent, get mini() { return mini; }, skjut, starta, försökBlock, rita, kamPos, get plats() { return plats; }, MATCHLAG, get match() { return match; }, get skytt() { return skytt; }, get blockTid() { return blockTid; }, get blockStart() { return blockStart; }, get läge() { return läge; }, get poäng() { return poäng; }, boll, tick, get tid() { return tid; } };
+storlek();
+tillMeny();
+requestAnimationFrame(loop);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#11142e">
+<title>Smygaren</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #11142e; color: #fff;
+    font-family: system-ui, -apple-system, Roboto, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; position: fixed; inset: 0; touch-action: none; }
+  #värld { z-index: 0; } #styr { z-index: 1; }
+  .hud { position: fixed; z-index: 2; pointer-events: none; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+  #topp { top: max(8px, env(safe-area-inset-top)); left: 60px; right: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 17px; gap: 8px; }
+  #topp > span { background: rgba(0,0,0,.5); border-radius: 12px; padding: 5px 11px; white-space: nowrap; }
+  #mätare { top: calc(max(8px, env(safe-area-inset-top)) + 40px); left: 50%; transform: translateX(-50%); width: 160px; height: 12px;
+    background: rgba(0,0,0,.5); border-radius: 6px; overflow: hidden; opacity: 0; transition: opacity .2s; }
+  #mätare div { height: 100%; width: 0; background: #ffd23f; }
+  #meddelande { top: 30%; left: 0; right: 0; text-align: center; font-size: 30px; opacity: 0; transition: opacity .25s; padding: 0 12px; }
+  #meddelande.syns { opacity: 1; }
+  #gömd { bottom: max(16px, env(safe-area-inset-bottom)); right: 14px; font-size: 18px; background: rgba(40,160,90,.75); border-radius: 12px; padding: 6px 12px; }
+  #paus { position: fixed; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 10px; width: 42px; height: 42px; border-radius: 50%; border: none;
+    background: rgba(0,0,0,.5); color: #fff; font-size: 18px; }
+  .täcke { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+    background: rgba(10, 12, 35, .9); text-align: center; padding: 16px; overflow-y: auto; box-sizing: border-box; }
+  .dold { display: none !important; }
+  h1 { font-size: 40px; margin: 0 0 4px; }
+  h2 { font-size: 30px; margin: 0 0 6px; }
+  .under { color: #b8bff0; margin-bottom: 14px; line-height: 1.45; }
+  .knapprad { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .täcke button { font: inherit; font-size: 20px; font-weight: 800; border: none; border-radius: 18px; padding: 13px 22px; cursor: pointer;
+    background: #ffd23f; color: #1b1d45; min-width: 120px; }
+  .täcke button.grå { background: #3a3f87; color: #fff; }
+  .hus { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; width: min(760px, 100%); margin-bottom: 12px; }
+  .hus button { min-width: 0; padding: 12px 8px; font-size: 17px; line-height: 1.35; }
+  .hus button:disabled { background: #2a2d5e; color: #777cb0; }
+  .liten { font-size: 15px; color: #b8bff0; margin-top: 10px; line-height: 1.5; }
+  .stjärnor { font-size: 40px; letter-spacing: 6px; margin: 4px 0 8px; }
+  a { color: #b8bff0; }
+</style>
+</head>
+<body>
+<canvas id="värld"></canvas>
+<canvas id="styr"></canvas>
+<div class="hud dold" id="topp"><span id="husnamn"></span><span id="diamanter"></span><span id="klocka"></span></div>
+<div class="hud" id="mätare"><div></div></div>
+<div class="hud" id="meddelande"></div>
+<div class="hud dold" id="gömd">🚪 Du är gömd!</div>
+<button id="paus" class="dold">⏸</button>
+
+<div class="täcke" id="meny">
+  <h1>🥷 Smygaren</h1>
+  <div class="under">Smyg genom huset och ta alla 💎. Sedan ut genom den gröna dörren!<br>
+    Vaktrobotarna ser i sin gula ljuskägla. Göm dig i ett skåp om de kommer.</div>
+  <div class="hus" id="husval"></div>
+  <div class="liten">🕹️ Dra med tummen för att gå · Dra långt = spring (men det låter! 👂)<br>Dator: piltangenter, håll Shift för att springa</div>
+  <div class="liten"><a href="index.html">🏠 Spelhallen</a></div>
+</div>
+
+<div class="täcke dold" id="pausruta">
+  <h2>⏸ Paus</h2>
+  <div class="knapprad"><button id="fortsätt">Fortsätt</button><button class="grå" id="omstart">Börja om huset</button><button class="grå" id="avsluta">Meny</button></div>
+</div>
+
+<div class="täcke dold" id="fångad">
+  <h2>🚨 Du blev upptäckt!</h2>
+  <div class="under" id="fångad-text">Vaktroboten såg dig. Försök igen – smyg långsamt och göm dig i skåpen.</div>
+  <div class="knapprad"><button id="igen">Försök igen</button><button class="grå" id="fångad-meny">Meny</button></div>
+</div>
+
+<div class="täcke dold" id="klar">
+  <h2 id="klar-rubrik">Du klarade det! 🎉</h2>
+  <div class="stjärnor" id="klar-stjärnor"></div>
+  <div class="under" id="klar-text"></div>
+  <div class="knapprad"><button id="nästa">Nästa hus ▶</button><button class="grå" id="klar-igen">Spela igen</button><button class="grå" id="klar-meny">Meny</button></div>
+</div>
+
+<script type="module">
+// Smygaren – ta alla diamanter utan att vaktrobotarna ser dig.
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+
+// ===== Husen =====
+// # vägg   . golv   S start   E utgång   D diamant   B bord   K skåp (göm dig!)
+// vakter: varje vakt går mellan sina punkter [x, y]. kameror: [plats, riktning]
+const HUS = [
+  {
+    namn: "Lilla stugan",
+    karta: [
+      "##############",
+      "#S....#......#",
+      "#.....#..D...#",
+      "#..B..#......#",
+      "#.....##.#####",
+      "#............#",
+      "###.####..K..#",
+      "#D.....#.....#",
+      "#..K...#..B..#",
+      "#......#....E#",
+      "##############",
+    ],
+    vakter: [[[2,5],[12,5],[11,8],[8,8],[8,5]]],
+    kameror: [],
+  },
+  {
+    namn: "Villan",
+    karta: [
+      "##################",
+      "#S..#.......#....#",
+      "#...#...B...#..D.#",
+      "#...#.......#....#",
+      "#.......K........#",
+      "#...#.......#....#",
+      "##.###.#######.###",
+      "#.....#....K.....#",
+      "#..D..#..........#",
+      "#.....B.....B..E.#",
+      "#..........D.....#",
+      "##################",
+    ],
+    vakter: [[[6,1],[10,1],[10,5],[6,5]],[[1,10],[16,10],[16,7],[8,7]]],
+    kameror: [],
+  },
+  {
+    namn: "Museet",
+    karta: [
+      "####################",
+      "#S.....#.....#.....#",
+      "#......#..D..#..B..#",
+      "#..K...#.....#.....#",
+      "#......#B...B#..D..#",
+      "###.#####.#######.##",
+      "#..................#",
+      "#..................#",
+      "##.######.#####.####",
+      "#.....#.......#....#",
+      "#..D..#...K...#..E.#",
+      "#.....#.......#....#",
+      "#..B..B...D...B....#",
+      "####################",
+    ],
+    vakter: [[[1,6],[18,6],[18,7],[1,7]],[[7,9],[13,9],[13,12],[7,12]]],
+    kameror: [[[10,4],1.57]],
+  },
+  {
+    namn: "Labbet",
+    karta: [
+      "######################",
+      "#S...#.......#.......#",
+      "#....#...D...#...B...#",
+      "#....#.......#.......#",
+      "#..K.....B.......D...#",
+      "#....#.......#.......#",
+      "####.###.#######.#####",
+      "#....................#",
+      "#..B.....K....B......#",
+      "#....................#",
+      "#####.####.#####.#####",
+      "#.......#.....#......#",
+      "#..D....#..D..#....E.#",
+      "#.......#.....#......#",
+      "######################",
+    ],
+    vakter: [[[1,7],[20,7],[20,9],[1,9]],[[6,1],[12,1],[12,5],[6,5]],[[14,1],[20,1],[20,5],[14,5]]],
+    kameror: [[[11,11],1.57],[[1,11],0.6]],
+  },
+  {
+    namn: "Slottet",
+    karta: [
+      "########################",
+      "#S....#.........#......#",
+      "#.....#...B.B...#..D...#",
+      "#..K..#.........#......#",
+      "#.....#....D....#..K...#",
+      "#.....###.###.###......#",
+      "##.####.......#####.####",
+      "#......................#",
+      "#...B......K......B....#",
+      "#......................#",
+      "####.#####.###.#####.###",
+      "#........#.....#.......#",
+      "#..D..K..#..D..#..K..E.#",
+      "#........#.....#.......#",
+      "#........B.....B.......#",
+      "########################",
+    ],
+    vakter: [[[1,7],[22,7],[22,9],[1,9]],[[7,1],[15,1],[15,4],[7,4]],[[1,11],[8,11],[8,14],[1,14]],[[16,11],[22,11],[22,14],[16,14]]],
+    kameror: [[[12,11],1.57],[[22,1],2.4]],
+  },
+];
+
+const RUTA = 2;              // varje ruta är 2 × 2 meter
+const VÄGGHÖJD = 1.7;
+const GÅ = 2.6, SPRING = 5.2;
+const SYN = 8, SYNVINKEL = 0.7;    // vakternas syn: 8 meter, ±40°
+const HÖR = 6;               // så långt bort hör de dig springa
+const $ = id => document.getElementById(id);
+const klämma = (v, a, b) => Math.max(a, Math.min(b, v));
+
+let sparat = JSON.parse(localStorage.getItem('spelhallen-smyg') || '{"klarade":0,"stjärnor":[]}');
+function spara() { localStorage.setItem('spelhallen-smyg', JSON.stringify(sparat)); }
+
+// ===== 3D =====
+const duk = $('värld');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: duk, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { document.body.innerHTML = '<p style="padding:30px;font-size:20px">Din mobil kunde inte starta 3D 😕 <a href="index.html">Tillbaka</a></p>'; throw e; }
+renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scen = new THREE.Scene();
+scen.background = new THREE.Color('#11142e');
+const kam = new THREE.PerspectiveCamera(45, 1, 0.5, 200);
+scen.add(new THREE.HemisphereLight('#c9d4ff', '#2a2440', 1.5));
+const lampa = new THREE.DirectionalLight('#ffffff', 1.1); lampa.position.set(10, 30, 15); scen.add(lampa);
+const materialer = new Map();
+const mat = f => { if (!materialer.has(f)) materialer.set(f, new THREE.MeshLambertMaterial({ color: f })); return materialer.get(f); };
+function textur(b, h, rita) {
+  const c = document.createElement('canvas'); c.width = b; c.height = h; rita(c.getContext('2d'), b, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const golvTex = textur(128, 128, (a) => {
+  a.fillStyle = '#6b5a8c'; a.fillRect(0, 0, 128, 128);
+  a.fillStyle = '#5e4f7d'; a.fillRect(0, 0, 64, 64); a.fillRect(64, 64, 64, 64);
+  a.strokeStyle = 'rgba(0,0,0,.15)'; a.strokeRect(0, 0, 128, 128);
+});
+golvTex.wrapS = golvTex.wrapT = THREE.RepeatWrapping;
+
+let husGrupp = null;          // allt som hör till huset byggs om för varje hus
+const G = {
+  vägg: new THREE.BoxGeometry(RUTA, VÄGGHÖJD, RUTA),
+  diamant: new THREE.OctahedronGeometry(0.45),
+  kropp: new THREE.BoxGeometry(0.5, 0.55, 0.32), huvud: new THREE.SphereGeometry(0.22, 14, 10),
+  ben: new THREE.BoxGeometry(0.15, 0.4, 0.15),
+};
+
+// Text-skylt ovanför en vakt ("?" eller "!")
+function skylt(text, färg) {
+  const t = textur(64, 64, (a) => {
+    a.fillStyle = färg; a.beginPath(); a.arc(32, 32, 28, 0, Math.PI * 2); a.fill();
+    a.fillStyle = '#111'; a.font = 'bold 44px sans-serif'; a.textAlign = 'center'; a.textBaseline = 'middle'; a.fillText(text, 32, 35);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+  s.scale.set(0.8, 0.8, 1); s.renderOrder = 10;
+  return s;
+}
+
+// ===== Spelets läge =====
+let läge = 'meny';         // 'meny', 'spel', 'paus', 'fångad', 'klar'
+let husNr = 0, karta = [], BR = 0, HÖ = 0;
+let diamanter = [], vakter = [], utgång = null, tid = 0, sedd = false, gömd = false, totalt = 0;
+const spelare = { x: 0, z: 0, rikt: 0, fas: 0, fart: 0, mesh: null, ben: [] };
+
+const ruta = (x, z) => { const cx = Math.floor(x / RUTA), cy = Math.floor(z / RUTA); return (karta[cy] && karta[cy][cx]) || '#'; };
+const spelarenKan = c => c !== '#' && c !== 'B';
+const vaktenKan = c => c !== '#' && c !== 'B' && c !== 'K';
+const blockerarSyn = c => c === '#' || c === 'K';
+const mitt = (x, y) => [x * RUTA + RUTA / 2, y * RUTA + RUTA / 2];
+
+function byggHus(nr) {
+  if (husGrupp) { scen.remove(husGrupp); husGrupp.traverse(o => { if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose(); }); }
+  husGrupp = new THREE.Group(); scen.add(husGrupp);
+  skåpen.length = 0;
+  const hus = HUS[nr];
+  karta = hus.karta; HÖ = karta.length; BR = karta[0].length;
+  // Golv
+  const gt = golvTex.clone(); gt.needsUpdate = true; gt.repeat.set(BR, HÖ);
+  const golv = new THREE.Mesh(new THREE.PlaneGeometry(BR * RUTA, HÖ * RUTA), new THREE.MeshLambertMaterial({ map: gt }));
+  golv.rotation.x = -Math.PI / 2; golv.position.set(BR * RUTA / 2, 0, HÖ * RUTA / 2); husGrupp.add(golv);
+  // Väggar (alla i en InstancedMesh – snabbt)
+  const väggar = [];
+  diamanter = []; utgång = null; totalt = 0;
+  const m4 = new THREE.Matrix4();
+  for (let y = 0; y < HÖ; y++) for (let x = 0; x < BR; x++) {
+    const c = karta[y][x], [mx, mz] = mitt(x, y);
+    if (c === '#') väggar.push([mx, mz]);
+    if (c === 'S') { spelare.x = mx; spelare.z = mz; spelare.rikt = 0; }
+    if (c === 'B') {   // bord
+      const bord = new THREE.Group();
+      const skiva = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 1.2), mat('#a0683a')); skiva.position.y = 0.8; bord.add(skiva);
+      for (const [bx, bz] of [[-0.7, -0.45], [0.7, -0.45], [-0.7, 0.45], [0.7, 0.45]]) {
+        const ben = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), mat('#6e4523')); ben.position.set(bx, 0.4, bz); bord.add(ben);
+      }
+      const vas = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.1, 0.35, 10), mat(['#ff6b8b', '#6bd3ff', '#ffd23f'][(x + y) % 3])); vas.position.set(0.3, 1.03, 0); bord.add(vas);
+      bord.position.set(mx, 0, mz); husGrupp.add(bord);
+    }
+    if (c === 'K') {   // skåp att gömma sig i
+      const skåp = new THREE.Group();
+      const låda = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.9, 1.5), mat('#3b8f5a')); låda.position.y = 0.95; skåp.add(låda);
+      const dörr = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.7, 1.3), mat('#2f7349'));
+      for (const s of [-1, 1]) { const d = dörr.clone(); d.position.set(s * 0.76, 0.95, 0); skåp.add(d); const d2 = dörr.clone(); d2.rotation.y = Math.PI / 2; d2.position.set(0, 0.95, s * 0.76); skåp.add(d2); }
+      const handtag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), mat('#ffd23f')); handtag.position.set(0, 1, 0.8); skåp.add(handtag);
+      skåp.position.set(mx, 0, mz); husGrupp.add(skåp);
+      skåp.userData.ruta = [x, y]; skåpen.push(skåp);
+    }
+    if (c === 'D') {
+      const d = new THREE.Mesh(G.diamant, new THREE.MeshLambertMaterial({ color: '#5ff3ff', emissive: '#1a8fa8' }));
+      d.position.set(mx, 1, mz); husGrupp.add(d);
+      diamanter.push({ x: mx, z: mz, mesh: d, tagen: false }); totalt++;
+    }
+    if (c === 'E') {
+      const dörr = new THREE.Group();
+      const ram = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 0.3), mat('#2b2b38')); ram.position.y = 1.1; dörr.add(ram);
+      const ljus = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.9, 0.32), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); ljus.position.y = 0.95; dörr.add(ljus);
+      // Vänd dörren mot närmaste vägg
+      if (karta[y][x + 1] === '#') { dörr.rotation.y = Math.PI / 2; dörr.position.set(mx + 0.8, 0, mz); }
+      else if (karta[y][x - 1] === '#') { dörr.rotation.y = Math.PI / 2; dörr.position.set(mx - 0.8, 0, mz); }
+      else if (karta[y + 1] && karta[y + 1][x] === '#') dörr.position.set(mx, 0, mz + 0.8);
+      else dörr.position.set(mx, 0, mz - 0.8);
+      const matta = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.35 }));
+      matta.rotation.x = -Math.PI / 2; matta.position.set(mx, 0.02, mz); husGrupp.add(matta);
+      husGrupp.add(dörr);
+      utgång = { x: mx, z: mz, ljus, matta, öppen: false };
+    }
+  }
+  const väggMesh = new THREE.InstancedMesh(G.vägg, mat('#d9d4ee'), väggar.length);
+  väggar.forEach(([x, z], i) => { m4.makeTranslation(x, VÄGGHÖJD / 2, z); väggMesh.setMatrixAt(i, m4); });
+  husGrupp.add(väggMesh);
+  // Väggarnas ovansida mörkare så att man ser var väggarna går
+  const topp = new THREE.InstancedMesh(new THREE.PlaneGeometry(RUTA, RUTA), new THREE.MeshBasicMaterial({ color: '#241f45' }), väggar.length);
+  väggar.forEach(([x, z], i) => { m4.makeRotationX(-Math.PI / 2).setPosition(x, VÄGGHÖJD + 0.01, z); topp.setMatrixAt(i, m4); });
+  husGrupp.add(topp);
+
+  // Vakter och kameror
+  vakter = [];
+  hus.vakter.forEach(väg => vakter.push(nyVakt(väg, false)));
+  hus.kameror.forEach(([p, rikt]) => vakter.push(nyVakt([p], true, rikt)));
+}
+const skåpen = [];
+
+function nyVakt(väg, ärKamera, rikt = 0) {
+  const [x, z] = mitt(...väg[0]);
+  const v = { x, z, rikt, väg, mål: 1 % väg.length, stig: [], väntar: 0, misstanke: 0, läge: 'patrull', letaVid: null, letaTid: 0,
+    kamera: ärKamera, basRikt: rikt, fas: Math.random() * 6 };
+  const g = new THREE.Group();
+  if (ärKamera) {
+    const stolpe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8), mat('#555a70')); stolpe.position.y = 1.1; g.add(stolpe);
+    const huv = new THREE.Group(); huv.position.y = 2.25;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.35, 0.35), mat('#e8e8f0')); box.position.x = 0.2; huv.add(box);
+    const lins = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 12), new THREE.MeshBasicMaterial({ color: '#ff2a2a' }));
+    lins.rotation.z = Math.PI / 2; lins.position.x = 0.58; huv.add(lins);
+    g.add(huv); v.huvud = huv;
+  } else {
+    // Vaktrobot: kropp, huvud med ett rött öga och en antenn
+    const kropp = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.45, 1.0, 14), mat('#9aa3b8')); kropp.position.y = 0.75; g.add(kropp);
+    const bälte = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.12, 14), mat('#ffb020')); bälte.position.y = 0.55; g.add(bälte);
+    const huv = new THREE.Group(); huv.position.y = 1.45;
+    const huvud = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 12), mat('#c4cad8')); huv.add(huvud);
+    const öga = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.36), new THREE.MeshBasicMaterial({ color: '#ff2a2a' })); öga.position.set(0.3, 0.03, 0); huv.add(öga);
+    const antenn = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), mat('#555')); antenn.position.y = 0.45; huv.add(antenn);
+    const kula = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2a2a' })); kula.position.y = 0.64; huv.add(kula);
+    g.add(huv); v.huvud = huv; v.kula = kula;
+    const hjul = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 12), mat('#333')); hjul.position.y = 0.2; g.add(hjul);
+  }
+  husGrupp.add(g); v.mesh = g;
+  // Ljuskäglan (ritas om varje bild)
+  const n = 26;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 2) * 3), 3));
+  const idx = []; for (let i = 1; i <= n; i++) idx.push(0, i + 1, i);
+  geo.setIndex(idx);
+  v.kägla = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
+  v.kägla.frustumCulled = false; v.käglaN = n;
+  husGrupp.add(v.kägla);
+  v.fråga = skylt('?', '#ffd23f'); v.utrop = skylt('!', '#ff4d4d');
+  v.fråga.visible = v.utrop.visible = false;
+  husGrupp.add(v.fråga, v.utrop);
+  return v;
+}
+
+// Spelaren: en liten ninja med rött pannband
+{
+  const g = new THREE.Group();
+  const kropp = new THREE.Mesh(G.kropp, mat('#2a2f5e')); kropp.position.y = 0.72; g.add(kropp);
+  const huvud = new THREE.Mesh(G.huvud, mat('#2a2f5e')); huvud.position.y = 1.18; g.add(huvud);
+  const ansikte = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.3), mat('#f1c9a5')); ansikte.position.set(0.2, 1.2, 0); g.add(ansikte);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.07, 14), mat('#ff3b3b')); band.position.y = 1.28; g.add(band);
+  const knut = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 0.08), mat('#ff3b3b')); knut.position.set(-0.3, 1.28, 0); knut.rotation.z = 0.4; g.add(knut);
+  for (const s of [-1, 1]) {
+    const höft = new THREE.Group(); höft.position.set(0, 0.45, s * 0.1);
+    const ben = new THREE.Mesh(G.ben, mat('#1d2147')); ben.position.y = -0.2; höft.add(ben);
+    g.add(höft); spelare.ben.push(höft);
+  }
+  spelare.mesh = g; scen.add(g);
+}
+// Ringar som visar ljud när man springer
+const ljudRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+ljudRing.rotation.x = -Math.PI / 2; ljudRing.position.y = 0.05; scen.add(ljudRing);
+let ringTid = 0;
+
+// ===== Ljud =====
+let ljud = null;
+function startaLjud() { if (!ljud) try { ljud = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+function ton(f, tid, typ = 'sine', vol = 0.15, glid = 0) {
+  if (!ljud) return;
+  try {
+    const o = ljud.createOscillator(), g = ljud.createGain(), t = ljud.currentTime;
+    o.type = typ; o.frequency.setValueAtTime(f, t); if (glid) o.frequency.exponentialRampToValueAtTime(glid, t + tid);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + tid);
+    o.connect(g); g.connect(ljud.destination); o.start(t); o.stop(t + tid);
+  } catch (e) {}
+}
+const vibrera = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+// ===== Starta ett hus =====
+function startaHus(nr) {
+  startaLjud();
+  husNr = nr;
+  byggHus(nr);
+  tid = 0; sedd = false; gömd = false; joy.x = joy.y = 0; kamHopp = true;
+  läge = 'spel';
+  visa(null);
+  $('topp').classList.remove('dold'); $('paus').classList.remove('dold');
+  $('husnamn').textContent = `${nr + 1}. ${HUS[nr].namn}`;
+  uppdateraDiamanter();
+  meddela(`${HUS[nr].namn} – ta alla 💎 och smyg ut!`, 2.4);
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+}
+function uppdateraDiamanter() {
+  const tagna = diamanter.filter(d => d.tagen).length;
+  $('diamanter').textContent = `💎 ${tagna} / ${totalt}`;
+}
+function visa(id) { for (const t of ['meny', 'pausruta', 'fångad', 'klar']) $(t).classList.toggle('dold', t !== id); }
+let meddTid = 0;
+function meddela(text, t = 1.6) { $('meddelande').textContent = text; $('meddelande').classList.add('syns'); meddTid = t; }
+
+function visaMeny() {
+  läge = 'meny'; visa('meny');
+  $('topp').classList.add('dold'); $('paus').classList.add('dold'); $('gömd').classList.add('dold');
+  const ruta = $('husval'); ruta.innerHTML = '';
+  HUS.forEach((h, i) => {
+    const b = document.createElement('button');
+    const öppen = i <= sparat.klarade;
+    const st = sparat.stjärnor[i] || 0;
+    b.innerHTML = `${öppen ? '🏠' : '🔒'} ${i + 1}. <span></span><br><small>${öppen ? '⭐'.repeat(st) + '☆'.repeat(3 - st) : 'Klara förra huset'}</small>`;
+    b.querySelector('span').textContent = h.namn;
+    b.disabled = !öppen;
+    if (i !== Math.min(sparat.klarade, HUS.length - 1)) b.className = 'grå';
+    b.onclick = () => startaHus(i);
+    ruta.append(b);
+  });
+  if (!husGrupp) byggHus(Math.min(sparat.klarade, HUS.length - 1));
+}
+
+// ===== Vakternas hjärna =====
+function kanSe(ax, az, bx, bz) {   // finns det ingen vägg emellan?
+  const d = Math.hypot(bx - ax, bz - az), steg = Math.ceil(d / 0.25);
+  for (let i = 1; i < steg; i++) { const t = i / steg; if (blockerarSyn(ruta(ax + (bx - ax) * t, az + (bz - az) * t))) return false; }
+  return true;
+}
+function vinkelSkillnad(a, b) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+// Hitta vägen mellan två rutor (bredden först)
+function hittaVäg(fx, fy, tx, ty) {
+  if (!vaktenKan((karta[ty] || '')[tx])) return [];
+  const nyckel = (x, y) => y * BR + x, från = new Map([[nyckel(fx, fy), -1]]), kö = [[fx, fy]];
+  while (kö.length) {
+    const [x, y] = kö.shift();
+    if (x === tx && y === ty) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, k = nyckel(nx, ny);
+      if (!från.has(k) && vaktenKan((karta[ny] || '')[nx])) { från.set(k, nyckel(x, y)); kö.push([nx, ny]); }
+    }
+  }
+  if (!från.has(nyckel(tx, ty))) return [];
+  const väg = []; let k = nyckel(tx, ty);
+  while (k !== -1 && k !== nyckel(fx, fy)) { väg.unshift([k % BR, Math.floor(k / BR)]); k = från.get(k); }
+  return väg;
+}
+const iRuta = (x, z) => [Math.floor(x / RUTA), Math.floor(z / RUTA)];
+function gåMot(v, tx, tz, fart, dt) {
+  const dx = tx - v.x, dz = tz - v.z, d = Math.hypot(dx, dz);
+  if (d < 0.05) return true;
+  const s = Math.min(d, fart * dt);
+  v.x += dx / d * s; v.z += dz / d * s;
+  vrid(v, Math.atan2(dz, dx), dt * 6);
+  return d < 0.1;
+}
+function vrid(v, mot, hur) { v.rikt += vinkelSkillnad(v.rikt, mot) * Math.min(1, hur); }
+function följStig(v, fart, dt) {
+  if (!v.stig.length) return true;
+  const [mx, mz] = mitt(...v.stig[0]);
+  if (gåMot(v, mx, mz, fart, dt)) v.stig.shift();
+  return !v.stig.length;
+}
+
+function vaktTänk(v, dt) {
+  v.fas += dt;
+  // Ser vakten spelaren?
+  const dx = spelare.x - v.x, dz = spelare.z - v.z, d = Math.hypot(dx, dz);
+  const ser = !gömd && d < SYN && Math.abs(vinkelSkillnad(v.rikt, Math.atan2(dz, dx))) < SYNVINKEL && kanSe(v.x, v.z, spelare.x, spelare.z);
+  if (ser) {
+    v.misstanke += dt * (0.55 + 1.5 * (1 - d / SYN));
+    if (v.misstanke > 0.5) sedd = true;
+    if (v.misstanke >= 1) return fångad(v);
+  } else v.misstanke = Math.max(0, v.misstanke - dt * 0.3);
+  if (!v.kamera && !gömd && d < 0.85) return fångad(v);   // gick rakt in i dig
+
+  if (v.kamera) {
+    // Kameran sveper fram och tillbaka. Ser den dig stannar den och tittar.
+    if (ser) vrid(v, Math.atan2(dz, dx), dt * 3);
+    else v.rikt = v.basRikt + Math.sin(v.fas * 0.7) * 0.9;
+    return;
+  }
+  if (ser && v.misstanke > 0.15) {
+    // Något rör sig där! Stanna och titta. Är den säker går den mot dig.
+    v.läge = 'jaga'; v.letaVid = [spelare.x, spelare.z]; v.letaTid = 0;
+    vrid(v, Math.atan2(dz, dx), dt * 5);
+    if (v.misstanke > 0.45) { v.stig = []; gåMot(v, spelare.x, spelare.z, 2.2, dt); }
+    return;
+  }
+  if (v.läge === 'jaga' || v.läge === 'leta') {
+    // Gå dit den såg eller hörde något och titta runt
+    if (v.letaVid) {
+      const [tx, ty] = iRuta(...v.letaVid), [fx, fy] = iRuta(v.x, v.z);
+      v.stig = hittaVäg(fx, fy, tx, ty); v.letaVid = null;
+      if (!v.stig.length) v.letaTid = 0.01;
+    }
+    if (v.stig.length) { följStig(v, 2.6, dt); return; }
+    v.letaTid += dt;
+    v.rikt += Math.sin(v.letaTid * 2.2) * dt * 2.2;
+    if (v.letaTid > 3) { v.läge = 'tillbaka'; v.stig = []; }
+    return;
+  }
+  // Patrull: gå till nästa punkt, vänta och titta, gå vidare
+  if (v.läge === 'tillbaka' || !v.stig.length) {
+    if (v.läge !== 'tillbaka' && v.väntar > 0) { v.väntar -= dt; v.rikt += Math.sin(v.fas * 1.5) * dt * 1.2; return; }
+    const [fx, fy] = iRuta(v.x, v.z);
+    const [tx, ty] = v.väg[v.mål];
+    v.stig = hittaVäg(fx, fy, tx, ty);
+    if (v.läge === 'tillbaka') v.läge = 'patrull';
+    if (!v.stig.length) { v.mål = (v.mål + 1) % v.väg.length; v.väntar = 0.6; return; }
+  }
+  if (följStig(v, 1.9, dt)) { v.mål = (v.mål + 1) % v.väg.length; v.väntar = 1.2; }
+}
+function hörs(x, z) {   // spelaren springer: vakter i närheten blir nyfikna
+  for (const v of vakter) {
+    if (v.kamera || v.läge === 'jaga') continue;
+    if (Math.hypot(v.x - x, v.z - z) < HÖR) { v.läge = 'leta'; v.letaVid = [x, z]; v.letaTid = 0; v.stig = []; }
+  }
+}
+
+function fångad(v) {
+  läge = 'fångad';
+  ton(880, 0.15, 'square', 0.15); setTimeout(() => ton(660, 0.4, 'square', 0.15), 150);
+  vibrera([100, 50, 200]);
+  $('fångad-text').textContent = v.kamera ? 'Övervakningskameran såg dig! Smyg förbi när den tittar åt andra hållet.' : 'Vaktroboten såg dig. Försök igen – smyg långsamt och göm dig i skåpen.';
+  setTimeout(() => { if (läge === 'fångad') visa('fångad'); }, 700);
+}
+
+function klarat() {
+  läge = 'klar';
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => ton(f, 0.25, 'triangle', 0.15), i * 110));
+  const par = 35 + husNr * 25;   // tid för tredje stjärnan
+  const st = 1 + (sedd ? 0 : 1) + (tid < par ? 1 : 0);
+  sparat.stjärnor[husNr] = Math.max(sparat.stjärnor[husNr] || 0, st);
+  sparat.klarade = Math.max(sparat.klarade, husNr + 1);
+  spara();
+  $('klar-rubrik').textContent = husNr === HUS.length - 1 ? 'Du klarade ALLA hus! 🏆' : 'Du klarade det! 🎉';
+  $('klar-stjärnor').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
+  $('klar-text').textContent = `Tid: ${Math.round(tid)} s. ` + (sedd ? 'Robotarna såg dig nästan – testa att inte synas alls! ' : 'Ingen såg dig! ') + (tid >= par ? `Klara det på under ${par} s för tredje stjärnan.` : '');
+  $('nästa').classList.toggle('dold', husNr >= HUS.length - 1);
+  $('topp').classList.add('dold'); $('paus').classList.add('dold'); $('gömd').classList.add('dold');
+  visa('klar');
+}
+
+// ===== Ett steg i spelet =====
+function tick(dt) {
+  if (meddTid > 0) { meddTid -= dt; if (meddTid <= 0) $('meddelande').classList.remove('syns'); }
+  for (const d of diamanter) if (!d.tagen) { d.mesh.rotation.y += dt * 2; d.mesh.position.y = 1 + Math.sin(performance.now() / 400 + d.x) * 0.12; }
+  if (läge !== 'spel') return;
+  tid += dt;
+  $('klocka').textContent = `⏱ ${Math.floor(tid)}`;
+  tangentJoy();
+  // Spelaren går
+  const styrka = Math.min(1, Math.hypot(joy.x, joy.y));
+  const springer = styrka > 0.75 || (tangenter.has('shift') && styrka > 0);
+  const fart = styrka < 0.08 ? 0 : springer ? SPRING : GÅ * Math.min(1, styrka / 0.75 + 0.25);
+  let vx = 0, vz = 0;
+  if (fart > 0) { vx = joy.x / styrka * fart; vz = joy.y / styrka * fart; spelare.rikt = Math.atan2(vz, vx); }
+  const R = 0.32;
+  const fri = (x, z) => spelarenKan(ruta(x - R, z - R)) && spelarenKan(ruta(x + R, z - R)) && spelarenKan(ruta(x - R, z + R)) && spelarenKan(ruta(x + R, z + R));
+  if (fri(spelare.x + vx * dt, spelare.z)) spelare.x += vx * dt;
+  if (fri(spelare.x, spelare.z + vz * dt)) spelare.z += vz * dt;
+  spelare.fart = fart; spelare.fas += fart * dt * 2.2;
+  // Spring = ljud
+  if (springer && fart > 0) {
+    ringTid -= dt;
+    if (ringTid <= 0) { ringTid = 0.45; hörs(spelare.x, spelare.z); ljudRing.userData.t = 0; ton(90, 0.06, 'square', 0.06); }
+  }
+  // Gömd i ett skåp?
+  const varGömd = gömd;
+  gömd = ruta(spelare.x, spelare.z) === 'K';
+  if (gömd !== varGömd) { $('gömd').classList.toggle('dold', !gömd); ton(gömd ? 300 : 400, 0.1, 'triangle', 0.1); }
+  // Diamanter
+  for (const d of diamanter) if (!d.tagen && Math.hypot(d.x - spelare.x, d.z - spelare.z) < 0.9) {
+    d.tagen = true; d.mesh.visible = false;
+    ton(1200, 0.12, 'sine', 0.15); setTimeout(() => ton(1600, 0.2, 'sine', 0.12), 90);
+    vibrera(40); uppdateraDiamanter();
+    if (diamanter.every(x => x.tagen)) { meddela('Alla 💎! Spring till den gröna dörren!', 2.2); utgång.öppen = true; utgång.ljus.material.color.set('#2fe06b'); utgång.matta.material.color.set('#2fe06b'); }
+  }
+  // Utgången
+  if (utgång && Math.hypot(utgång.x - spelare.x, utgång.z - spelare.z) < 0.9) {
+    if (utgång.öppen) return klarat();
+    if (meddTid <= 0) meddela('Dörren är låst – ta alla 💎 först!', 1.4);
+  }
+  for (const v of vakter) { vaktTänk(v, dt); if (läge !== 'spel') return; }
+}
+
+// ===== Styrning =====
+const styr = $('styr'), penna = styr.getContext('2d');
+const joy = { x: 0, y: 0, id: null, sx: 0, sy: 0, px: 0, py: 0 };
+const tangenter = new Set();
+styr.addEventListener('pointerdown', e => {
+  startaLjud();
+  if (läge !== 'spel' || joy.id !== null) return;
+  joy.id = e.pointerId; joy.sx = joy.px = e.clientX; joy.sy = joy.py = e.clientY; joy.x = joy.y = 0;
+});
+styr.addEventListener('pointermove', e => {
+  if (e.pointerId !== joy.id) return;
+  const max = 60;
+  let dx = e.clientX - joy.sx, dy = e.clientY - joy.sy;
+  const d = Math.hypot(dx, dy);
+  if (d > max) { joy.sx += dx * (1 - max / d); joy.sy += dy * (1 - max / d); dx = e.clientX - joy.sx; dy = e.clientY - joy.sy; }
+  joy.px = e.clientX; joy.py = e.clientY;
+  const l = Math.hypot(dx, dy);
+  if (l < 5) { joy.x = joy.y = 0; return; }
+  joy.x = dx / max; joy.y = dy / max;
+});
+const släpp = e => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; } };
+styr.addEventListener('pointerup', släpp);
+styr.addEventListener('pointercancel', släpp);
+addEventListener('keydown', e => { startaLjud(); tangenter.add(e.key.toLowerCase()); if (e.key === 'Escape') pausa(); });
+addEventListener('keyup', e => tangenter.delete(e.key.toLowerCase()));
+function tangentJoy() {
+  if (joy.id !== null) return;
+  const t = k => tangenter.has(k);
+  const x = (t('arrowright') || t('d') ? 1 : 0) - (t('arrowleft') || t('a') ? 1 : 0);
+  const y = (t('arrowdown') || t('s') ? 1 : 0) - (t('arrowup') || t('w') ? 1 : 0);
+  const l = Math.hypot(x, y) || 1;
+  const s = t('shift') ? 1 : 0.7;
+  joy.x = x / l * s; joy.y = y / l * s;
+}
+function pausa() { if (läge === 'spel') { läge = 'paus'; joy.id = null; joy.x = joy.y = 0; visa('pausruta'); } }
+$('paus').onclick = pausa;
+$('fortsätt').onclick = () => { läge = 'spel'; visa(null); };
+$('omstart').onclick = () => startaHus(husNr);
+$('avsluta').onclick = visaMeny;
+$('igen').onclick = () => startaHus(husNr);
+$('fångad-meny').onclick = visaMeny;
+$('nästa').onclick = () => startaHus(husNr + 1);
+$('klar-igen').onclick = () => startaHus(husNr);
+$('klar-meny').onclick = visaMeny;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); });
+
+// ===== Rita =====
+let W = 0, H = 0;
+function storlek() {
+  W = innerWidth; H = innerHeight;
+  renderer.setSize(W, H); kam.aspect = W / H; kam.updateProjectionMatrix();
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  styr.width = W * dpr; styr.height = H * dpr; styr.style.width = W + 'px'; styr.style.height = H + 'px';
+  penna.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', storlek);
+
+const kamMål = new THREE.Vector3(), kamPos = new THREE.Vector3(), kamVill = new THREE.Vector3();
+let kamHopp = true;
+function ritaKägla(v) {
+  // Strålar som stannar vid väggar
+  const pos = v.kägla.geometry.attributes.position, n = v.käglaN, h = 0.06;
+  const ox = v.x, oz = v.z;
+  pos.setXYZ(0, ox, h, oz);
+  for (let i = 0; i <= n; i++) {
+    const a = v.rikt - SYNVINKEL + (i / n) * SYNVINKEL * 2;
+    const cx = Math.cos(a), cz = Math.sin(a);
+    let d = 0.3;
+    while (d < SYN && !blockerarSyn(ruta(ox + cx * d, oz + cz * d))) d += 0.2;
+    pos.setXYZ(i + 1, ox + cx * d, h, oz + cz * d);
+  }
+  pos.needsUpdate = true;
+  const m = v.misstanke;
+  v.kägla.material.color.setRGB(1, 0.88 - m * 0.65, 0.4 - m * 0.3);
+  v.kägla.material.opacity = 0.25 + m * 0.2;
+}
+function rita(t) {
+  // Spelaren
+  const sp = spelare;
+  sp.mesh.position.set(sp.x, 0, sp.z);
+  sp.mesh.rotation.y = -sp.rikt;
+  sp.mesh.visible = !gömd;
+  const steg = Math.sin(sp.fas) * Math.min(1, sp.fart / 3);
+  sp.ben[0].rotation.z = steg * 0.7; sp.ben[1].rotation.z = -steg * 0.7;
+  sp.mesh.children[0].position.y = 0.72 - (sp.fart > 0 && sp.fart < SPRING ? 0.08 : 0);   // smyger lite hukad
+  // Ljudringen
+  if (ljudRing.userData.t !== undefined) {
+    ljudRing.userData.t += 0.016;
+    const k = ljudRing.userData.t;
+    ljudRing.position.set(sp.x, 0.05, sp.z);
+    ljudRing.scale.setScalar(0.5 + k * 12);
+    ljudRing.material.opacity = Math.max(0, 0.5 - k);
+  }
+  // Skåpet skakar lite när du är i det
+  for (const s of skåpen) { const [x, y] = s.userData.ruta; const här = gömd && iRuta(sp.x, sp.z)[0] === x && iRuta(sp.x, sp.z)[1] === y; s.rotation.z = här ? Math.sin(t / 60) * 0.015 : 0; }
+  // Vakterna
+  let max = 0;
+  for (const v of vakter) {
+    v.mesh.position.set(v.x, 0, v.z);
+    if (v.kamera) v.huvud.rotation.y = -v.rikt;
+    else { v.mesh.rotation.y = -v.rikt; v.huvud.position.y = 1.45 + Math.sin(t / 200 + v.fas) * 0.03; }
+    ritaKägla(v);
+    const h = v.kamera ? 3 : 2.4;
+    v.fråga.position.set(v.x, h, v.z); v.utrop.position.set(v.x, h, v.z);
+    v.utrop.visible = v.misstanke > 0.45;
+    v.fråga.visible = !v.utrop.visible && (v.misstanke > 0.05 || v.läge === 'leta' || v.läge === 'jaga');
+    max = Math.max(max, v.misstanke);
+  }
+  $('mätare').style.opacity = max > 0.02 && läge === 'spel' ? 1 : 0;
+  $('mätare').firstElementChild.style.width = max * 100 + '%';
+  $('mätare').firstElementChild.style.background = max > 0.6 ? '#ff4d4d' : '#ffd23f';
+  // Kameran ovanifrån, lite snett
+  const smal = W < H;
+  if (läge === 'meny') kamMål.set(BR * RUTA / 2, 0, HÖ * RUTA / 2);
+  else kamMål.set(sp.x, 0, sp.z + (smal ? 0 : 0.5));
+  const höjd = läge === 'meny' ? Math.max(BR, HÖ) * 1.6 : smal ? 19 : 15;
+  kamVill.set(kamMål.x, höjd, kamMål.z + höjd * 0.5);
+  if (kamHopp) { kamPos.copy(kamVill); kamHopp = false; } else kamPos.lerp(kamVill, läge === 'meny' ? 0.03 : 0.12);
+  kam.position.copy(kamPos); kam.lookAt(kamPos.x, 0, kamPos.z - höjd * 0.5);
+  renderer.render(scen, kam);
+  // Joysticken
+  penna.clearRect(0, 0, W, H);
+  if (joy.id !== null) {
+    penna.beginPath(); penna.arc(joy.sx, joy.sy, 60, 0, Math.PI * 2); penna.fillStyle = 'rgba(255,255,255,.12)'; penna.fill();
+    penna.strokeStyle = Math.hypot(joy.x, joy.y) > 0.75 ? 'rgba(255,120,80,.8)' : 'rgba(255,255,255,.4)'; penna.lineWidth = 3; penna.stroke();
+    penna.beginPath(); penna.arc(joy.sx + klämma(joy.x, -1, 1) * 60, joy.sy + klämma(joy.y, -1, 1) * 60, 26, 0, Math.PI * 2); penna.fillStyle = 'rgba(255,255,255,.5)'; penna.fill();
+    penna.font = 'bold 13px sans-serif'; penna.textAlign = 'center'; penna.fillStyle = '#fff';
+    penna.fillText(Math.hypot(joy.x, joy.y) > 0.75 ? 'SPRINGER 👂' : 'smyger', joy.sx, joy.sy - 72);
+  } else if (läge === 'spel' && tid < 6) {
+    penna.font = 'bold 16px sans-serif'; penna.textAlign = 'center'; penna.fillStyle = 'rgba(255,255,255,.75)';
+    penna.fillText('🕹️ Dra med tummen var som helst för att gå', W / 2, H - 22);
+  }
+}
+
+let förra = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - förra) / 1000 || 0); förra = t;
+  tick(dt);
+  rita(t);
+}
+window.smygTest = { startaHus, tick, spelare, joy, get vakter() { return vakter; }, get läge() { return läge; }, get diamanter() { return diamanter; }, get utgång() { return utgång; }, hittaVäg, mitt, get gömd() { return gömd; } };
+storlek();
+visaMeny();
+requestAnimationFrame(loop);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

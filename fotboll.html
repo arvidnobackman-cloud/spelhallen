@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Superfotboll">
+<meta name="theme-color" content="#0d3b1e">
+<title>Superfotboll</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #10301b; overflow: hidden; color: #fff;
+    font-family: system-ui, -apple-system, Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; touch-action: none; position: fixed; left: 0; top: 0; }
+  #värld { z-index: 0; } #plan { z-index: 1; }
+  .länk { color: #b9e6c9; font-size: 15px; margin-top: 12px; }
+  .täcke { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center;
+    background: rgba(5, 25, 12, .86); text-align: center; z-index: 5; padding: 16px; overflow-y: auto; box-sizing: border-box; }
+  .täcke button.liten-knapp { font-size: 16px; padding: 9px 16px; min-width: 0; }
+  .stjärnor { color: #ffd23f; font-weight: 800; }
+  /* Mitt lag */
+  .lagsida { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: flex-start; width: 100%; max-width: 920px; }
+  .lagsida > div { background: rgba(0,0,0,.25); border-radius: 16px; padding: 10px 12px; flex: 1 1 220px; max-width: 320px; box-sizing: border-box; }
+  #lag h2 { margin-bottom: 8px; }
+  .lagsida h3 { margin: 4px 0 8px; font-size: 18px; }
+  .lagsida input { font: inherit; font-size: 16px; padding: 7px 10px; border-radius: 10px; border: none; width: 100%; box-sizing: border-box; }
+  .färger { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 4px 0 10px; }
+  .färger span { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); cursor: pointer; }
+  .färger span.vald { border-color: #ffd23f; transform: scale(1.15); }
+  .spelarnamn { display: grid; grid-template-columns: auto 1fr; gap: 5px 8px; align-items: center; text-align: right; font-size: 14px; }
+  .uppgr { display: grid; grid-template-columns: auto auto auto; gap: 8px 10px; align-items: center; text-align: left; }
+  .uppgr .prickar { color: #ffd23f; letter-spacing: 2px; }
+  .uppgr button { white-space: nowrap; }
+  .spelarnamn input { padding: 5px 9px; }
+  /* Turnering */
+  table.tabell { border-collapse: collapse; margin: 6px auto 10px; font-size: 16px; }
+  .tabell td, .tabell th { padding: 4px 9px; }
+  .tabell th { color: #b9e6c9; font-weight: 600; }
+  .tabell tr.du td { color: #ffd23f; font-weight: 800; }
+  .tabell td:first-child { text-align: left; }
+  .prick { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .cupväg { font-size: 15px; color: #b9e6c9; margin: 4px 0 10px; }
+  .cupväg b { color: #fff; }
+  .dold { display: none !important; }
+  h1 { font-size: 42px; margin: 0 0 4px; letter-spacing: 1px; }
+  h2 { font-size: 30px; margin: 0 0 8px; }
+  .under { color: #b9e6c9; margin-bottom: 14px; }
+  .knapprad { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .täcke button { font: inherit; font-size: 22px; font-weight: 800; border: none; border-radius: 18px; padding: 14px 26px;
+    cursor: pointer; background: #ffd23f; color: #0d3b1e; min-width: 130px; }
+  .täcke button.grå { background: #2e7a52; color: #fff; }
+  .resultat { font-size: 60px; font-weight: 900; margin: 6px 0; }
+  .liten { font-size: 15px; color: #b9e6c9; margin-top: 14px; }
+  #vänd { z-index: 20; background: #0d3b1e; font-size: 22px; }
+  #vänd .ikon { font-size: 70px; animation: vrid 1.6s infinite; }
+  @keyframes vrid { 50% { transform: rotate(90deg); } }
+  @media (orientation: landscape) { #vänd { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="värld"></canvas>
+<canvas id="plan"></canvas>
+
+<div class="täcke" id="meny">
+  <h1>⚽ Superfotboll</h1>
+  <div class="under" id="meny-lag"></div>
+  <div class="knapprad">
+    <button id="till-snabb">⚡ Snabbmatch</button>
+    <button id="till-cup">🏆 Turnering</button>
+    <button class="grå" id="till-lag">👕 Mitt lag</button>
+  </div>
+  <div class="liten" id="rekord"></div>
+  <div class="liten">Vänster tumme: spring 🕹️ · Höger tumme: skjut och passa</div>
+  <div class="länk"><a style="color:#b9e6c9" href="index.html">🏠 Spelhallen</a> &nbsp;·&nbsp; <a style="color:#b9e6c9" href="fotboll2d.html">Spela i 2D i stället</a></div>
+</div>
+
+<div class="täcke dold" id="snabb">
+  <h2>⚡ Snabbmatch</h2>
+  <div class="under" id="snabb-text"></div>
+  <div class="knapprad">
+    <button data-nivå="1">Lätt</button>
+    <button data-nivå="2">Medel</button>
+    <button data-nivå="3">Svår</button>
+  </div>
+  <div class="liten">Vinner du får du stjärnor ⭐ – Lätt 1 · Medel 2 · Svår 3</div>
+  <div class="knapprad" style="margin-top:12px"><button class="grå liten-knapp" data-tillbaka>Tillbaka</button></div>
+</div>
+
+<div class="täcke dold" id="lag">
+  <h2>👕 Mitt lag</h2>
+  <div class="lagsida">
+    <div>
+      <h3>Lagnamn</h3>
+      <input id="lag-namn" maxlength="22" autocomplete="off">
+      <h3 style="margin-top:12px">Tröja</h3>
+      <div class="färger" id="tröjfärger"></div>
+      <h3>Byxor</h3>
+      <div class="färger" id="byxfärger"></div>
+    </div>
+    <div>
+      <h3>Spelarna</h3>
+      <div class="spelarnamn" id="spelarnamn"></div>
+    </div>
+    <div>
+      <h3>Träna laget · <span class="stjärnor" id="lag-stjärnor"></span></h3>
+      <div class="uppgr" id="uppgraderingar"></div>
+      <div class="liten" style="margin-top:10px">Vinn matcher för att få fler stjärnor!</div>
+    </div>
+  </div>
+  <div class="knapprad" style="margin-top:12px"><button data-tillbaka>Klar ✅</button></div>
+</div>
+
+<div class="täcke dold" id="cup">
+  <h2 id="cup-rubrik">🏆 Turnering</h2>
+  <div class="cupväg" id="cup-väg"></div>
+  <div id="cup-innehåll"></div>
+  <div class="knapprad" style="margin-top:8px">
+    <button id="cup-spela">Spela matchen ▶</button>
+    <button class="grå liten-knapp" id="cup-ny">Ny turnering</button>
+    <button class="grå liten-knapp" data-tillbaka>Tillbaka</button>
+  </div>
+</div>
+
+<div class="täcke dold" id="paus">
+  <h2>⏸ Paus</h2>
+  <div class="knapprad"><button id="fortsätt">Fortsätt</button><button class="grå" id="avsluta">Avsluta</button></div>
+</div>
+
+<div class="täcke dold" id="slut">
+  <h2 id="slut-rubrik"></h2>
+  <div class="resultat" id="slut-resultat"></div>
+  <div class="under" id="slut-text"></div>
+  <div class="under stjärnor" id="slut-stjärnor"></div>
+  <div class="knapprad"><button id="igen">Spela igen</button><button class="grå" id="till-meny">Meny</button></div>
+</div>
+
+<div class="täcke" id="vänd"><div class="ikon">📱</div><p>Vänd mobilen på bredden!</p></div>
+
+<script>
+'use strict';
+// Superfotboll – 7 mot 7 på en arena med publik.
+// Du styr spelaren med den gula ringen. Matchen är 3 minuter.
+// Bollen kan gå ut: då blir det inkast, hörna eller utspark.
+
+// ===== Inställningar =====
+const L = 110, B = 70, MY = B / 2;       // planens längd, bredd och mitten
+const MÅLB = 16;                         // målets bredd
+const MATCHTID = 180;                    // sekunder
+const STEG = 1 / 120;                    // fysiken räknas 120 gånger i sekunden
+const FART = 10.5;                       // spelarnas fart
+const NIVÅER = {                         // datorlaget på olika nivåer
+  1: { fart: 0.76, tackla: 0.6, sikte: 0.55, mv: 0.55, tänk: 0.55 },
+  2: { fart: 0.90, tackla: 1.4, sikte: 0.75, mv: 0.70, tänk: 0.38 },
+  3: { fart: 1.00, tackla: 2.5, sikte: 0.90, mv: 0.82, tänk: 0.25 },
+};
+const TRÖJA = ['#2f7bff', '#e8343f'], BYXOR = ['#ffffff', '#1d1d1d'], STRUMPOR = ['#2f7bff', '#e8343f'];
+const MVTRÖJA = ['#7ed957', '#ff9f1c'];
+const LAGFÄRG = TRÖJA;
+const HUD = ['#cfa27c', '#8d5a3b', '#f1c9a5', '#5c3a24', '#e0ac85'];
+const HÅR = ['#2b1a10', '#6b3e1f', '#e3c16f', '#111', '#a0522d', '#d9d9d9'];
+
+const duk = document.getElementById('plan');
+const pen = duk.getContext('2d');
+const $ = id => document.getElementById(id);
+
+// ===== Läget i spelet =====
+let läge = 'meny';      // 'meny', 'avspark', 'spel', 'fast', 'mål', 'paus', 'slut'
+let nivå = NIVÅER[2], nivåNr = 2;
+let poäng = [0, 0], klocka = MATCHTID, väntTid = 0, målLag = 0, fastText = '', jubel = 0;
+let spelare = [], styrd = null, autoSpel = false;
+const boll = { x: L / 2, y: MY, z: 0, vx: 0, vy: 0, vz: 0, ägare: null, sparkadAv: null, passTill: null, senastLag: 0, skydd: 0, kollad: new Set() };
+let sparat = JSON.parse(localStorage.getItem('superfotboll') || '{"vinster":0,"oavgjort":0,"förluster":0}');
+
+// ===== Mitt lag =====
+// Du väljer namn, färger och spelarnas namn. Stjärnor ⭐ från vinster används för att träna laget.
+const TRÖJFÄRGER = ['#2f7bff', '#e8343f', '#ffd23f', '#2fbf5b', '#8e44ff', '#ff8a1c', '#14c4c4', '#ff5fa8', '#222222', '#f2f2f2'];
+const BYXFÄRGER = ['#ffffff', '#1d1d1d', '#2f7bff', '#e8343f', '#ffd23f', '#2fbf5b'];
+const ROLLNAMN = ['Målvakt', 'Back', 'Back', 'Mittfält', 'Mittfält', 'Mittfält', 'Anfall'];
+const UPPGRADERINGAR = [   // max 5 steg var
+  { id: 'fart', namn: '⚡ Fart' },
+  { id: 'skott', namn: '💥 Skott' },
+  { id: 'teknik', namn: '🪄 Teknik' },
+  { id: 'målvakt', namn: '🧤 Målvakt' },
+];
+const STANDARDLAG = { namn: 'Blåa Blixtarna', tröja: '#2f7bff', byxor: '#ffffff', stjärnor: 0,
+  namnen: ['Målle', 'Ali', 'Vera', 'Leo', 'Sam', 'Nora', 'Elsa'], fart: 0, skott: 0, teknik: 0, målvakt: 0 };
+let mittLag = Object.assign({}, STANDARDLAG, JSON.parse(localStorage.getItem('spelhallen-lag') || '{}'));
+function sparaLag() { localStorage.setItem('spelhallen-lag', JSON.stringify(mittLag)); }
+const kortNamn = namn => (namn.trim() || 'Du').replace(/[^A-Za-zÅÄÖåäö0-9]/g, '').slice(0, 3).toUpperCase() || 'DU';
+const kostnad = steg => (steg + 1) * 2;   // 2, 4, 6, 8, 10 stjärnor
+// Uppgraderingarna gör ditt lag lite bättre
+const bonus = {
+  fart: () => autoSpel ? 1 : 1 + mittLag.fart * 0.03,
+  skott: () => autoSpel ? 1 : 1 + mittLag.skott * 0.04,
+  sikte: () => 0.8 + mittLag.skott * 0.03,
+  teknik: () => autoSpel ? 0 : mittLag.teknik * 0.07,
+  målvakt: () => 0.72 + mittLag.målvakt * 0.04,
+};
+function geStjärnor(n) { if (n > 0 && !autoSpel) { mittLag.stjärnor += n; sparaLag(); } }
+
+// ===== Motståndarna (påhittade lag) =====
+const MOTSTÅND = [
+  { namn: 'Röda Raketerna', tröja: '#e8343f', byxor: '#1d1d1d', styrka: 1.7 },
+  { namn: 'Gula Getingarna', tröja: '#ffd23f', byxor: '#1d1d1d', styrka: 1.3 },
+  { namn: 'Gröna Grodorna', tröja: '#2fbf5b', byxor: '#ffffff', styrka: 1.0 },
+  { namn: 'Lila Ligan', tröja: '#8e44ff', byxor: '#ffffff', styrka: 2.0 },
+  { namn: 'Svarta Svanarna', tröja: '#222222', byxor: '#ffffff', styrka: 2.4 },
+  { namn: 'Orange Ostarna', tröja: '#ff8a1c', byxor: '#ffffff', styrka: 1.2 },
+  { namn: 'Turkosa Tigrarna', tröja: '#14c4c4', byxor: '#1d1d1d', styrka: 2.8 },
+];
+let motNu = MOTSTÅND[0];
+let spelSätt = 'snabb';      // 'snabb' eller 'cup'
+let förlängning = false, straffar = null;
+// Gör en nivå mellan Lätt (1) och Svår (3)
+function nivåFrånStyrka(st) {
+  const a = NIVÅER[Math.min(2, Math.floor(st))], b = NIVÅER[Math.min(3, Math.floor(st) + 1)], t = st - Math.floor(st), n = {};
+  for (const k in a) n[k] = a[k] + (b[k] - a[k]) * t;
+  return n;
+}
+function färgSkillnad(a, b) {
+  const c = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [c(a), c(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+// Sätt färgerna på båda lagen. Krockar färgerna byter motståndaren till vit tröja.
+function sättLagen(mot) {
+  motNu = mot;
+  TRÖJA[0] = STRUMPOR[0] = mittLag.tröja; BYXOR[0] = mittLag.byxor;
+  let t = mot.tröja, b = mot.byxor;
+  if (färgSkillnad(t, mittLag.tröja) < 120) { b = t; t = färgSkillnad('#f2f2f2', mittLag.tröja) < 120 ? '#ff8a1c' : '#f2f2f2'; }
+  TRÖJA[1] = STRUMPOR[1] = t; BYXOR[1] = b;
+}
+
+// Startplatser för lag 0 (som anfaller åt höger). Lag 1 är spegelvänt.
+const UPPSTÄLLNING = [
+  { roll: 'mv', x: 3, y: MY, nr: 1 },
+  { roll: 'back', x: 20, y: MY - 12, nr: 2 },
+  { roll: 'back', x: 20, y: MY + 12, nr: 4 },
+  { roll: 'mitt', x: 37, y: MY - 21, nr: 7 },
+  { roll: 'mitt', x: 34, y: MY, nr: 10 },
+  { roll: 'mitt', x: 37, y: MY + 21, nr: 8 },
+  { roll: 'anfall', x: 49, y: MY, nr: 9 },
+];
+
+function skapaLag() {
+  spelare = [];
+  let i = 0;
+  for (const lag of [0, 1]) for (const u of UPPSTÄLLNING) {
+    const hx = lag === 0 ? u.x : L - u.x;
+    i++;
+    spelare.push({ lag, roll: u.roll, nr: u.nr, hx, hy: u.y, x: hx, y: u.y, vx: 0, vy: 0,
+      rx: lag === 0 ? 1 : -1, ry: 0, spärr: 0, tänk: Math.random() * 0.3, mvTid: 0, fast: false, fastTid: 0,
+      fas: Math.random() * 6, hud: HUD[(i * 7) % HUD.length], hår: HÅR[(i * 5) % HÅR.length],
+      namn: lag === 0 ? (mittLag.namnen[UPPSTÄLLNING.indexOf(u)] || '') : '' });
+  }
+}
+
+// Ställ upp för avspark. Laget som får avsparken har en spelare vid bollen.
+function avspark(lagMedBoll) {
+  for (const s of spelare) {
+    s.x = s.hx; s.y = s.hy; s.vx = s.vy = 0; s.spärr = 0; s.fast = false;
+    s.rx = s.lag === 0 ? 1 : -1; s.ry = 0;
+  }
+  boll.x = L / 2; boll.y = MY; boll.z = boll.vz = 0; boll.vx = boll.vy = 0; boll.sparkadAv = null;
+  const tar = spelare.find(s => s.lag === lagMedBoll && s.nr === 9);
+  tar.x = L / 2 + (lagMedBoll === 0 ? -1.5 : 1.5); tar.y = MY;
+  boll.ägare = tar; boll.senastLag = lagMedBoll;
+  if (!autoSpel) styrd = lagMedBoll === 0 ? tar : spelare.find(s => s.lag === 0 && s.nr === 9);
+  läge = 'avspark'; väntTid = 1.0;
+  vissla();
+}
+
+function nyMatch(n, mot = MOTSTÅND[0], sätt = 'snabb') {
+  nivåNr = n; nivå = typeof n === 'number' && NIVÅER[n] ? NIVÅER[n] : nivåFrånStyrka(mot.styrka);
+  spelSätt = sätt; förlängning = false; straffar = null; målSkytt = null;
+  sättLagen(mot);
+  poäng = [0, 0]; klocka = sätt === 'cup' ? 120 : MATCHTID; jubel = 0;
+  skapaLag();
+  avspark(Math.random() < 0.5 ? 0 : 1);
+  visaTäcke(null);
+  publikSorl(true);
+}
+
+// ===== Ljud och vibration =====
+let ljudCtx = null, brus = null, sorl = null;
+function startaLjud() {
+  if (ljudCtx) return;
+  try {
+    ljudCtx = new (window.AudioContext || window.webkitAudioContext)();
+    // Brus som låter som publik
+    brus = ljudCtx.createBuffer(1, ljudCtx.sampleRate * 2, ljudCtx.sampleRate);
+    const d = brus.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { ljudCtx = null; }
+}
+function pipa(frek, tid, typ = 'sine', vol = 0.2) {
+  if (!ljudCtx) return;
+  try {
+    const o = ljudCtx.createOscillator(), g = ljudCtx.createGain(), t = ljudCtx.currentTime;
+    o.type = typ; o.frequency.value = frek;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + tid);
+    o.connect(g); g.connect(ljudCtx.destination); o.start(t); o.stop(t + tid);
+  } catch (e) {}
+}
+function vissla(lång) { pipa(2400, 0.12, 'sine', 0.12); setTimeout(() => pipa(2400, lång ? 0.5 : 0.2, 'sine', 0.12), 160); }
+const sparkLjud = styrka => pipa(140 + styrka * 4, 0.09, 'triangle', 0.25);
+function publikLjud(vol, tid, frek = 900) {
+  if (!ljudCtx || !brus) return null;
+  try {
+    const k = ljudCtx.createBufferSource(), f = ljudCtx.createBiquadFilter(), g = ljudCtx.createGain(), t = ljudCtx.currentTime;
+    k.buffer = brus; k.loop = true;
+    f.type = 'bandpass'; f.frequency.value = frek; f.Q.value = 0.6;
+    k.connect(f); f.connect(g); g.connect(ljudCtx.destination);
+    if (tid) {   // Jubel som växer och tonar ut
+      g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, t + tid);
+      k.start(t); k.stop(t + tid);
+    } else { g.gain.value = vol; k.start(t); }
+    return k;
+  } catch (e) { return null; }
+}
+function publikSorl(på) {
+  if (sorl) { try { sorl.stop(); } catch (e) {} sorl = null; }
+  if (på) sorl = publikLjud(0.035, 0, 500);
+}
+function vibrera(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+// ===== Hjälpfunktioner =====
+const avst = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const klämma = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const motståndarMålX = lag => lag === 0 ? L : 0;
+const egetMålX = lag => lag === 0 ? 0 : L;
+const lagkamrater = s => spelare.filter(x => x.lag === s.lag && x !== s);
+const motståndare = s => spelare.filter(x => x.lag !== s.lag);
+
+// ===== Sparka bollen =====
+function sparka(s, dx, dy, fart, lyft = 0) {
+  const l = Math.hypot(dx, dy) || 1;
+  boll.ägare = null;
+  boll.vx = dx / l * fart; boll.vy = dy / l * fart; boll.vz = lyft;
+  boll.x = s.x + dx / l * 1.5; boll.y = s.y + dy / l * 1.5;
+  boll.sparkadAv = s; boll.senastLag = s.lag; boll.kollad.clear(); boll.passTill = null;
+  s.spärr = 0.35;
+  sparkLjud(fart);
+}
+
+function skjut(s, kraft) {   // kraft 0..1
+  const målX = motståndarMålX(s.lag);
+  let dx, dy;
+  const sikte = s.lag === 0 && !autoSpel ? bonus.sikte() : nivå.sikte;
+  if (s === styrd && !autoSpel && (joy.x || joy.y)) {
+    // Spelaren siktar själv. Siktar man ungefär mot målet hjälper spelet lite.
+    dx = joy.x; dy = joy.y;
+    const mot = { x: målX - s.x, y: MY - s.y };
+    const vinkel = Math.acos(klämma((dx * mot.x + dy * mot.y) / (Math.hypot(dx, dy) * Math.hypot(mot.x, mot.y)), -1, 1));
+    if (vinkel < 0.6) {
+      const måly = MY + klämma((s.y + dy / Math.abs(dx || 1) * Math.abs(målX - s.x)) - MY, -MÅLB / 2 + 1.5, MÅLB / 2 - 1.5);
+      dx = målX - s.x; dy = måly - s.y;
+    }
+  } else {
+    // Sikta på ett hörn av målet, med lite miss beroende på hur bra man är
+    const hörn = (Math.random() < 0.5 ? -1 : 1) * (MÅLB / 2 - 2);
+    const miss = (Math.random() - 0.5) * (1 - sikte) * 22;
+    dx = målX - s.x; dy = MY + hörn + miss - s.y;
+  }
+  sparka(s, dx, dy, (30 + kraft * 32) * (s.lag === 0 ? bonus.skott() : 1), 3 + kraft * 7);
+}
+
+function passa(s, riktX, riktY) {
+  const kamrater = lagkamrater(s).filter(k => k.roll !== 'mv');
+  let bäst = null, bästPoäng = -1e9;
+  for (const k of kamrater) {
+    const dx = k.x - s.x, dy = k.y - s.y, d = Math.hypot(dx, dy) || 1;
+    let p = -Math.abs(d - 18) * 0.5;                                                               // lagom långt är bäst
+    if (riktX || riktY) p += (dx * riktX + dy * riktY) / (d * Math.hypot(riktX, riktY)) * 30;   // åt det hållet man drar
+    else p += (k.x - s.x) * (s.lag === 0 ? 0.4 : -0.4);                                            // annars framåt
+    // Undvik passningar som går nära en motståndare
+    for (const m of motståndare(s)) {
+      const t = klämma(((m.x - s.x) * dx + (m.y - s.y) * dy) / (d * d), 0, 1);
+      const nära = Math.hypot(s.x + dx * t - m.x, s.y + dy * t - m.y);
+      if (nära < 3) p -= (3 - nära) * 8;
+    }
+    if (p > bästPoäng) { bästPoäng = p; bäst = k; }
+  }
+  if (!bäst) return;
+  const d = avst(s, bäst);
+  const fart = klämma(16 + d * 0.9, 20, 44);
+  const tid = d / fart;
+  // Passa dit kamraten är på väg
+  sparka(s, bäst.x + bäst.vx * tid * 0.8 - s.x, bäst.y + bäst.vy * tid * 0.8 - s.y, fart, d > 28 ? 7 : 1.5);
+  boll.passTill = bäst;
+}
+
+function tackla(s) {
+  const ä = boll.ägare;
+  if (!ä || ä.lag === s.lag || ä.fast || boll.skydd > 0) return false;
+  if (avst(s, ä) > 2.6) return false;
+  if (ä.lag === 0 && Math.random() < bonus.teknik()) { s.spärr = 0.5; boll.skydd = 0.4; return false; }   // bra teknik: dribblar förbi
+  boll.ägare = s; boll.senastLag = s.lag; boll.skydd = 0.6; ä.spärr = 0.7; s.spärr = 0;
+  ä.vx *= 0.3; ä.vy *= 0.3;
+  pipa(220, 0.08, 'square', 0.15);
+  return true;
+}
+
+// ===== Datorn tänker (styr alla spelare utom den du styr) =====
+function datorStyr(s, dt) {
+  const n = s.lag === 1 || autoSpel ? nivå : NIVÅER[2];
+  const fart = FART * (s.lag === 1 ? nivå.fart : 0.95 * bonus.fart());
+  const fram = s.lag === 0 ? 1 : -1;
+  const ä = boll.ägare;
+  const vårBoll = ä && ä.lag === s.lag;
+  let mx = s.hx, my = s.hy, f = fart;
+
+  if (s.roll === 'mv') return målvakt(s, dt, fart, n);
+
+  if (ä === s) {
+    if (s.fast) {                                   // Inkast eller hörna: vänta lite och slå in bollen
+      s.mvTid += dt;
+      if (s.mvTid > 0.8) { s.mvTid = 0; passa(s, fram, fastText === 'Hörna!' ? (MY - s.y) / 20 : 0); }
+      return;
+    }
+    // Jag har bollen: spring mot målet, skjut eller passa
+    const målX = motståndarMålX(s.lag);
+    const närmast = motståndare(s).filter(m => m.roll !== 'mv').reduce((a, m) => avst(m, s) < avst(a, s) ? m : a);
+    const dm = Math.abs(målX - s.x);
+    mx = målX; my = MY + klämma(s.y - MY, -10, 10);
+    if (avst(närmast, s) < 7) my += (s.y > närmast.y ? 1 : -1) * 10;   // gå runt
+    f = fart * 0.92;
+    s.tänk -= dt;
+    if (s.tänk <= 0) {
+      s.tänk = n.tänk * (0.7 + Math.random() * 0.6);
+      if (dm < 28 && Math.abs(s.y - MY) < 22 && Math.random() < 0.75) skjut(s, 0.6 + Math.random() * 0.4);
+      else if (dm < 40 && Math.abs(s.y - MY) < 16 && Math.random() < 0.2) skjut(s, 1);   // långskott
+      else if (avst(närmast, s) < 4.5 && Math.random() < 0.55) passa(s, fram, 0);
+      else if (Math.random() < 0.08) passa(s, fram, 0);
+    }
+  } else if (vårBoll) {
+    // Kompisen har bollen: spring framåt och bli spelbar
+    const skift = { back: 12, mitt: 22, anfall: 30 }[s.roll];
+    mx = s.hx + fram * skift;
+    my = s.hy + (boll.y - MY) * 0.25;
+    if (ä.fast && fastText === 'Hörna!') {           // hörna: in i straffområdet
+      mx = motståndarMålX(s.lag) - fram * (6 + (s.nr % 3) * 5);
+      my = MY + ((s.nr % 4) - 1.5) * 5;
+      if (s.roll === 'back') mx = L / 2 + fram * 10;
+    }
+    if (avst(s, ä) < 9) my += (s.y > ä.y ? 1 : -1) * 8;
+  } else {
+    // Vi har inte bollen. Den som är närmast jagar den, nästa täcker, de andra försvarar.
+    const [jagare, tvåa] = närmastBollen(s.lag);
+    if (s === jagare || (boll.passTill === s && !ä)) {
+      const t = ä ? 0.15 : klämma(avst(s, boll) / 30, 0, 0.6);
+      mx = boll.x + boll.vx * t; my = boll.y + boll.vy * t;
+      if (ä && avst(s, ä) < 2.2 && Math.random() < n.tackla * dt * (s.lag === 0 ? 0.7 : 1)) tackla(s);
+    } else if (s === tvåa && ä && Math.abs(boll.x - egetMålX(s.lag)) < L * 0.55) {
+      // Ställ dig mellan bollen och målet
+      mx = boll.x + (egetMålX(s.lag) - boll.x) * 0.3; my = boll.y + (MY - boll.y) * 0.3;
+    } else if (s.roll === 'back') {
+      mx = egetMålX(s.lag) + fram * klämma(Math.abs(boll.x - egetMålX(s.lag)) * 0.45, 9, 34);
+      my = s.hy + (boll.y - MY) * 0.4;
+    } else {
+      const bak = s.roll === 'mitt' ? 0.4 : 0.25;
+      mx = s.hx + (boll.x - s.hx) * bak;
+      my = s.hy + (boll.y - s.hy) * 0.3;
+    }
+  }
+  spring(s, klämma(mx, 2, L - 2), klämma(my, 2, B - 2), f, dt);
+}
+
+function närmastBollen(lag) {
+  let a = null, b = null, da = 1e9, db = 1e9;
+  for (const s of spelare) {
+    if (s.lag !== lag || s.roll === 'mv') continue;
+    const d = avst(s, boll) - (s === styrd ? 3 : 0);
+    if (d < da) { b = a; db = da; a = s; da = d; } else if (d < db) { b = s; db = d; }
+  }
+  return [a, b];
+}
+
+function spring(s, mx, my, fart, dt) {
+  const dx = mx - s.x, dy = my - s.y, d = Math.hypot(dx, dy);
+  let tx = 0, ty = 0;
+  if (d > 0.4) { const v = Math.min(fart, d * 3); tx = dx / d * v; ty = dy / d * v; }
+  const a = Math.min(1, dt * 7);
+  s.vx += (tx - s.vx) * a; s.vy += (ty - s.vy) * a;
+}
+
+function målvakt(s, dt, fart, n) {
+  const målX = egetMålX(s.lag), fram = s.lag === 0 ? 1 : -1;
+  if (boll.ägare === s) {
+    // Målvakten har bollen: vänta lite och passa ut
+    s.mvTid += dt;
+    if (!s.fast) spring(s, målX + fram * 3, MY, fart, dt);
+    if (s.mvTid > (s.fast ? 1.0 : 0.9)) { s.mvTid = 0; passa(s, fram, 0); }
+    return;
+  }
+  s.mvTid = 0;
+  const bollNära = Math.abs(boll.x - målX) < 22;
+  const ut = bollNära ? klämma(4 - Math.abs(boll.x - målX) * 0.05, 2, 4) : 2.5;
+  const my = klämma(MY + (boll.y - MY) * 0.6, MY - MÅLB / 2 + 0.5, MY + MÅLB / 2 - 0.5);
+  // Lös boll nära målet: rusa ut och ta den
+  if (!boll.ägare && Math.abs(boll.x - målX) < 12 && Math.abs(boll.y - MY) < 14 && Math.hypot(boll.vx, boll.vy) < 12) {
+    spring(s, boll.x, boll.y, fart * 1.1, dt);
+  } else spring(s, målX + fram * ut, my, fart * 1.15, dt);
+  // Räddning: skott på väg mot målet som kommer nära
+  const räckvidd = 2.2 + n.mv * 1.6;
+  const mot = (boll.vx * -fram) > 5;
+  if (!boll.ägare && mot && avst(s, boll) < räckvidd && !boll.kollad.has(s)) {
+    boll.kollad.add(s);
+    const fart2 = Math.hypot(boll.vx, boll.vy);
+    const chans = (s.lag === 0 && !autoSpel ? bonus.målvakt() : n.mv) * klämma(1.35 - fart2 / 70, 0.35, 1);
+    if (Math.random() < chans) {
+      boll.senastLag = s.lag;
+      if (fart2 < 40 || Math.random() < 0.5) { boll.ägare = s; boll.vx = boll.vy = 0; boll.z = boll.vz = 0; pipa(300, 0.1, 'triangle', 0.2); }
+      else { boll.vx = Math.abs(boll.vx) * 0.45 * fram; boll.vy = (Math.random() - 0.5) * 30; boll.vz = 4; sparkLjud(20); }
+    }
+  }
+}
+
+// ===== Styrning =====
+const joy = { x: 0, y: 0, id: null, sx: 0, sy: 0 };   // joysticken
+const knapp = { skjut: { id: null, tid: 0 }, passa: { id: null } };
+const tangenter = new Set();
+
+function knappPlats() {
+  const r = Math.min(H * 0.13, 58);
+  return {
+    skjut: { x: W - r * 1.6, y: H - r * 1.6, r },
+    passa: { x: W - r * 3.9, y: H - r * 1.0, r: r * 0.78 },
+    paus: { x: 30, y: 26, r: 20 },
+  };
+}
+
+duk.addEventListener('pointerdown', e => {
+  startaLjud();
+  if (läge === 'meny' || läge === 'slut' || läge === 'paus') return;
+  const k = knappPlats();
+  const x = e.clientX, y = e.clientY;
+  if (Math.hypot(x - k.paus.x, y - k.paus.y) < 30) { pausa(); return; }
+  if (Math.hypot(x - k.skjut.x, y - k.skjut.y) < k.skjut.r * 1.25) { knapp.skjut.id = e.pointerId; knapp.skjut.tid = 0; skjutNer(); return; }
+  if (Math.hypot(x - k.passa.x, y - k.passa.y) < k.passa.r * 1.35) { knapp.passa.id = e.pointerId; passaNer(); return; }
+  if (x < W * 0.55 && joy.id === null) { joy.id = e.pointerId; joy.sx = x; joy.sy = y; joy.x = joy.y = 0; }
+});
+duk.addEventListener('pointermove', e => {
+  if (e.pointerId !== joy.id) return;
+  const max = Math.min(H * 0.12, 55);
+  let dx = e.clientX - joy.sx, dy = e.clientY - joy.sy;
+  const d = Math.hypot(dx, dy);
+  if (d > max) { joy.sx += dx * (1 - max / d); joy.sy += dy * (1 - max / d); dx = e.clientX - joy.sx; dy = e.clientY - joy.sy; }  // joysticken följer med
+  const l = Math.hypot(dx, dy);
+  if (l < 6) { joy.x = joy.y = 0; return; }
+  const styrka = Math.min(1, l / max);
+  joy.x = dx / l * styrka; joy.y = dy / l * styrka;
+});
+function pekareUpp(e) {
+  if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; }
+  if (e.pointerId === knapp.skjut.id) { knapp.skjut.id = null; skjutUpp(); }
+  if (e.pointerId === knapp.passa.id) knapp.passa.id = null;
+}
+duk.addEventListener('pointerup', pekareUpp);
+duk.addEventListener('pointercancel', pekareUpp);
+
+// Tangentbord på datorn: piltangenter/WASD, mellanslag = skjut, X = passa
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  startaLjud();
+  tangenter.add(e.key.toLowerCase());
+  if (läge === 'meny' || läge === 'slut') return;
+  if (e.key === ' ') { knapp.skjut.id = 'tangent'; knapp.skjut.tid = 0; skjutNer(); }
+  if (e.key.toLowerCase() === 'x') passaNer();
+  if (e.key === 'Escape') pausa();
+});
+addEventListener('keyup', e => {
+  tangenter.delete(e.key.toLowerCase());
+  if (e.key === ' ' && knapp.skjut.id === 'tangent') { knapp.skjut.id = null; skjutUpp(); }
+});
+function tangentJoy() {
+  if (joy.id !== null) return;
+  const t = k => tangenter.has(k);
+  const x = (t('arrowright') || t('d') ? 1 : 0) - (t('arrowleft') || t('a') ? 1 : 0);
+  const y = (t('arrowdown') || t('s') ? 1 : 0) - (t('arrowup') || t('w') ? 1 : 0);
+  const l = Math.hypot(x, y) || 1;
+  joy.x = x / l; joy.y = y / l;
+}
+
+const harBollen = () => styrd && boll.ägare === styrd;
+// Skjut-knappen: har du bollen laddar du skottet (håll in). Annars tacklar du.
+function skjutNer() {
+  if (läge !== 'spel' || !styrd) return;
+  if (!harBollen()) { tackla(styrd); knapp.skjut.id = null; }
+}
+function skjutUpp() {
+  if (läge === 'spel' && harBollen()) {
+    if (styrd.fast) {   // Inkast/hörna: skjut-knappen slår en lång boll in mot målet
+      const fram = styrd.lag === 0 ? 1 : -1;
+      passa(styrd, joy.x || fram, joy.y || (MY - styrd.y) / 30);
+    } else skjut(styrd, klämma(knapp.skjut.tid / 0.7, 0.15, 1));
+  }
+  knapp.skjut.tid = 0;
+}
+// Passa-knappen: har du bollen passar du. Annars byter du spelare.
+function passaNer() {
+  if (läge !== 'spel' || !styrd) return;
+  if (harBollen()) passa(styrd, joy.x, joy.y);
+  else {
+    const n = spelare.filter(s => s.lag === 0 && s.roll !== 'mv' && s !== styrd).reduce((a, s) => avst(s, boll) < avst(a, boll) ? s : a);
+    styrd = n; pipa(700, 0.05, 'square', 0.08);
+  }
+}
+
+// ===== Ett steg i fysiken =====
+function tick(dt) {
+  jubel = Math.max(0, jubel - dt);
+  boll.skydd = Math.max(0, boll.skydd - dt);   // den som just fått bollen kan inte tacklas direkt
+  if (läge === 'avspark' || läge === 'fast') {
+    väntTid -= dt;
+    if (väntTid <= 0) läge = 'spel';
+    return;
+  }
+  if (läge === 'mål') {
+    väntTid -= dt;
+    flyttaBoll(dt);
+    if (väntTid <= 0) { if (klocka <= 0) slutet(); else avspark(målLag === 0 ? 1 : 0); }
+    return;
+  }
+  if (läge !== 'spel') return;
+
+  klocka -= dt;
+  if (klocka <= 0) { klocka = 0; slutet(); return; }
+  if (knapp.skjut.id !== null) knapp.skjut.tid += dt;
+
+  // Byt automatiskt till den som får bollen i ditt lag
+  if (!autoSpel) {
+    if (boll.ägare && boll.ägare.lag === 0 && boll.ägare.roll !== 'mv') styrd = boll.ägare;
+    else if (!boll.ägare || boll.ägare.lag === 1) {
+      const n = närmastBollen(0)[0];
+      if (n !== styrd && avst(n, boll) < avst(styrd, boll) - 8) styrd = n;
+    }
+    // Står du med bollen vid ett inkast för länge slår spelet in den åt dig
+    if (styrd.fast && boll.ägare === styrd) { styrd.fastTid += dt; if (styrd.fastTid > 6) passa(styrd, 0, 0); }
+  }
+
+  tangentJoy();
+  for (const s of spelare) {
+    if (s.fast && boll.ägare !== s) s.fast = false;
+    s.spärr = Math.max(0, s.spärr - dt);
+    if (s === styrd && !autoSpel) {
+      const f = FART * (harBollen() ? 0.93 : 1) * bonus.fart();
+      const a = Math.min(1, dt * 10);
+      s.vx += (joy.x * f - s.vx) * a; s.vy += (joy.y * f - s.vy) * a;
+      if (s.fast && (joy.x || joy.y)) { const l = Math.hypot(joy.x, joy.y); s.rx = joy.x / l; s.ry = joy.y / l; }   // sikta
+    } else datorStyr(s, dt);
+    if (s.fast) { s.vx = s.vy = 0; }
+  }
+  for (const s of spelare) {
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    const v = Math.hypot(s.vx, s.vy);
+    if (v > 1) { s.rx = s.vx / v; s.ry = s.vy / v; }
+    s.fas += v * dt * 1.25;
+    if (!s.fast) { s.x = klämma(s.x, 0.8, L - 0.8); s.y = klämma(s.y, 0.8, B - 0.8); }
+  }
+  // Spelare knuffar undan varandra lite
+  for (let i = 0; i < spelare.length; i++) for (let j = i + 1; j < spelare.length; j++) {
+    const a = spelare[i], b = spelare[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d > 0 && d < 1.8) {
+      const p = (1.8 - d) / 2 / d;
+      if (!a.fast) { a.x -= dx * p; a.y -= dy * p; }
+      if (!b.fast) { b.x += dx * p; b.y += dy * p; }
+    }
+  }
+  // Vid inkast och hörna måste motståndarna stå en bit bort
+  const ä = boll.ägare;
+  if (ä && ä.fast) for (const s of motståndare(ä)) {
+    const dx = s.x - boll.x, dy = s.y - boll.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 7) { s.x = klämma(boll.x + dx / d * 7, 0.8, L - 0.8); s.y = klämma(boll.y + dy / d * 7, 0.8, B - 0.8); }
+  }
+  flyttaBoll(dt);
+  taBollen();
+}
+
+function flyttaBoll(dt) {
+  const ä = boll.ägare;
+  if (ä) {
+    // Bollen ligger framför fötterna när man dribblar
+    boll.x = ä.x + ä.rx * 1.3; boll.y = ä.y + ä.ry * 1.3; boll.z = 0; boll.vz = 0;
+    boll.vx = ä.vx; boll.vy = ä.vy;
+    if (Math.abs(boll.y - MY) > MÅLB / 2) boll.x = klämma(boll.x, 0.5, L - 0.5);
+    boll.y = klämma(boll.y, 0.5, B - 0.5);
+    // Dribblar man in bollen i mål räknas det också
+    if (läge === 'spel' && (boll.x < 0 || boll.x > L) && Math.abs(boll.y - MY) < MÅLB / 2 - 0.4) {
+      boll.ägare = null; boll.vx = ä.rx * 8; boll.vy = ä.ry * 8; boll.sparkadAv = ä;
+      mål(boll.x < 0 ? 1 : 0);
+    }
+  } else {
+    for (let i = 0; i < 2; i++) {
+      boll.x += boll.vx * dt / 2; boll.y += boll.vy * dt / 2;
+      linjer();
+      if (boll.ägare) return;
+    }
+    const friktion = Math.exp(-(boll.z > 0.05 ? 0.35 : 0.9) * dt);
+    boll.vx *= friktion; boll.vy *= friktion;
+    if (Math.hypot(boll.vx, boll.vy) < 0.3) boll.vx = boll.vy = 0;
+    // Bollen i luften (studsar)
+    boll.vz -= 30 * dt; boll.z += boll.vz * dt;
+    if (boll.z < 0) { boll.z = 0; boll.vz = boll.vz < -3 ? -boll.vz * 0.45 : 0; }
+  }
+}
+
+// Kolla om bollen går in i mål eller ut över en linje
+function linjer() {
+  const iMålet = Math.abs(boll.y - MY) < MÅLB / 2 - 0.4;
+  if (boll.x < 0 || boll.x > L) {
+    if (iMålet) {
+      if (läge === 'spel') { mål(boll.x < 0 ? 1 : 0); return; }
+      // Nätet tar emot bollen
+      if (boll.x < -3) { boll.x = -3; boll.vx = 0; boll.vy *= 0.3; }
+      if (boll.x > L + 3) { boll.x = L + 3; boll.vx = 0; boll.vy *= 0.3; }
+      boll.y = klämma(boll.y, MY - MÅLB / 2 + 0.5, MY + MÅLB / 2 - 0.5);
+      return;
+    }
+    if (läge === 'spel') bollUt(boll.x < 0 ? 0 : L, 'mållinje');
+    else { boll.x = klämma(boll.x, -2, L + 2); boll.vx = 0; }
+    return;
+  }
+  if (boll.y < 0 || boll.y > B) {
+    if (läge === 'spel') bollUt(boll.y < 0 ? 0 : B, 'sidlinje');
+    else { boll.y = klämma(boll.y, -2, B + 2); boll.vy = 0; }
+  }
+}
+
+function bollUt(linje, typ) {
+  let lag, x, y, tar;
+  if (typ === 'sidlinje') {
+    lag = 1 - boll.senastLag;
+    x = klämma(boll.x, 2, L - 2); y = linje === 0 ? 0.8 : B - 0.8;
+    fastText = 'Inkast';
+  } else {
+    const försvar = egetMålX(0) === linje ? 0 : 1;
+    if (boll.senastLag === försvar) {             // försvaret rörde bollen sist: hörna!
+      lag = 1 - försvar;
+      x = linje === 0 ? 0.8 : L - 0.8; y = boll.y < MY ? 0.8 : B - 0.8;
+      fastText = 'Hörna!';
+    } else {                                      // anfallet rörde den sist: utspark
+      lag = försvar;
+      x = linje === 0 ? 6 : L - 6; y = MY;
+      fastText = 'Utspark';
+      tar = spelare.find(s => s.lag === lag && s.roll === 'mv');
+    }
+  }
+  if (!tar) tar = spelare.filter(s => s.lag === lag && s.roll !== 'mv').reduce((a, s) => Math.hypot(s.x - x, s.y - y) < Math.hypot(a.x - x, a.y - y) ? s : a);
+  tar.x = x; tar.y = y; tar.vx = tar.vy = 0; tar.fast = true; tar.fastTid = 0; tar.mvTid = 0;
+  // Titta in mot planen
+  if (typ === 'sidlinje') { tar.rx = 0; tar.ry = y < MY ? 1 : -1; }
+  else { const dx = (L / 2) - x, dy = MY - y, l = Math.hypot(dx, dy) || 1; tar.rx = dx / l; tar.ry = dy / l; }
+  boll.ägare = tar; boll.vx = boll.vy = boll.vz = boll.z = 0; boll.senastLag = lag; boll.passTill = null;
+  if (!autoSpel && lag === 0 && tar.roll !== 'mv') styrd = tar;
+  flyttaBoll(0);
+  läge = 'fast'; väntTid = 0.9;
+  vissla();
+}
+
+let målSkytt = null;
+function mål(vem) {
+  poäng[vem]++;
+  målLag = vem;
+  målSkytt = boll.sparkadAv && boll.sparkadAv.lag === vem ? boll.sparkadAv : null;
+  if (förlängning) klocka = 0;   // förlängning: nästa mål vinner
+  läge = 'mål'; väntTid = 2.6; jubel = 2.6;
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => pipa(f, 0.25, 'square', 0.1), i * 90));
+  publikLjud(vem === 0 ? 0.5 : 0.25, 2.8, 1000);
+  vibrera(vem === 0 ? [100, 60, 200] : 150);
+}
+
+function taBollen() {
+  if (boll.ägare) return;
+  if (boll.z > 2.2) return;   // bollen går över huvudet
+  const fart = Math.hypot(boll.vx, boll.vy);
+  let bäst = null, bd = 1e9;
+  for (const s of spelare) {
+    if (s.spärr > 0) continue;
+    if (s.roll === 'mv' && (Math.abs(boll.x - egetMålX(s.lag)) > 16 || fart > 25)) continue;   // hårda skott sköts i målvakt()
+    const d = avst(s, boll);
+    const räck = s.roll === 'mv' ? 1.8 : 1.6;
+    if (d >= räck || d >= bd) continue;
+    // Hårda skott och passningar går ibland förbi en utespelare (bestäms en gång per spelare och spark)
+    if (fart >= 34 && boll.passTill !== s && boll.sparkadAv !== s) {
+      if (boll.kollad.has(s)) continue;
+      boll.kollad.add(s);
+      if (Math.random() > 0.35) continue;
+    }
+    bd = d; bäst = s;
+  }
+  if (bäst) { boll.ägare = bäst; boll.passTill = null; boll.senastLag = bäst.lag; boll.skydd = 0.5; }
+}
+
+function slutet() {
+  const [a, b] = poäng;
+  // Utslagsmatch i turneringen som slutar lika: förlängning där nästa mål vinner
+  if (spelSätt === 'cup' && cup && cup.fas !== 'grupp' && a === b && !förlängning) {
+    förlängning = true; klocka = 60;
+    avspark(Math.random() < 0.5 ? 0 : 1);
+    return;
+  }
+  if (spelSätt === 'cup' && förlängning && a === b && !straffar) {
+    // Ingen gjorde mål i förlängningen: straffar avgör
+    const duVinner = Math.random() < 0.5 + mittLag.målvakt * 0.04;
+    const x = 3 + Math.floor(Math.random() * 3), y = x - 1 - Math.floor(Math.random() * 2);
+    straffar = duVinner ? [x, y] : [y, x];
+  }
+  läge = 'slut';
+  publikSorl(false);
+  let res = a > b ? 'vinst' : a < b ? 'förlust' : 'oavgjort';
+  if (straffar) res = straffar[0] > straffar[1] ? 'vinst' : 'förlust';
+  let stj = 0, text = '';
+  if (spelSätt === 'cup') {
+    const r = cupResultat(a, b, res);
+    stj = r.stjärnor; text = r.text;
+  } else {
+    if (!autoSpel) {
+      if (res === 'vinst') sparat.vinster++; else if (res === 'förlust') sparat.förluster++; else sparat.oavgjort++;
+      localStorage.setItem('superfotboll', JSON.stringify(sparat));
+    }
+    stj = res === 'vinst' ? nivåNr : res === 'oavgjort' && nivåNr > 1 ? 1 : 0;
+    text = res === 'vinst' ? (nivåNr < 3 ? 'Testa en svårare nivå!' : 'Du slog Svår! Du är en superstjärna! ⭐') : 'Försök igen!';
+  }
+  geStjärnor(stj);
+  $('slut-rubrik').textContent = res === 'vinst' ? 'Du vann! 🏆' : res === 'förlust' ? 'Du förlorade 😅' : 'Oavgjort! 🤝';
+  $('slut-resultat').textContent = `${a} – ${b}`;
+  $('slut-text').textContent = (straffar ? `Straffar: ${straffar[0]} – ${straffar[1]}. ` : förlängning ? 'Avgjort i förlängningen! ' : '') + text;
+  $('slut-stjärnor').textContent = stj ? `+${stj} ⭐` : '';
+  $('igen').textContent = spelSätt === 'cup' ? 'Till turneringen 🏆' : 'Spela igen';
+  vissla(true);
+  if (res === 'vinst') publikLjud(0.4, 3, 1000);
+  visaTäcke('slut');
+}
+
+// ===== Menyer =====
+function visaTäcke(id) {
+  for (const t of ['meny', 'paus', 'slut', 'snabb', 'lag', 'cup']) $(t).classList.toggle('dold', t !== id);
+  if (id === 'meny' || id === 'snabb' || id === 'lag' || id === 'cup') { läge = 'meny'; publikSorl(false); }
+  if (id === 'meny') {
+    $('meny-lag').innerHTML = '';
+    const b = document.createElement('b'); b.textContent = mittLag.namn; b.style.color = mittLag.tröja === '#222222' ? '#ccc' : mittLag.tröja;
+    $('meny-lag').append('Du är ', b, ' · 7 mot 7 · ');
+    const st = document.createElement('span'); st.className = 'stjärnor'; st.textContent = mittLag.stjärnor + ' ⭐'; $('meny-lag').append(st);
+    $('rekord').textContent = sparat.vinster + sparat.förluster + sparat.oavgjort
+      ? `Snabbmatcher: ${sparat.vinster} vinster · ${sparat.oavgjort} oavgjorda · ${sparat.förluster} förluster` : '';
+  }
+  if (id === 'snabb') $('snabb-text').textContent = `${mittLag.namn} mot ${MOTSTÅND[0].namn}`;
+  if (id === 'lag') visaLagsidan();
+  if (id === 'cup') visaCup();
+}
+
+// ----- Sidan "Mitt lag" -----
+function färgRad(rutaId, färger, nyckel) {
+  const ruta = $(rutaId); ruta.innerHTML = '';
+  for (const f of färger) {
+    const p = document.createElement('span'); p.style.background = f;
+    if (mittLag[nyckel] === f) p.className = 'vald';
+    p.onclick = () => { mittLag[nyckel] = f; sparaLag(); färgRad(rutaId, färger, nyckel); };
+    ruta.append(p);
+  }
+}
+function visaLagsidan() {
+  $('lag-namn').value = mittLag.namn;
+  $('lag-namn').oninput = () => { mittLag.namn = $('lag-namn').value.slice(0, 22) || 'Mitt lag'; sparaLag(); };
+  färgRad('tröjfärger', TRÖJFÄRGER, 'tröja');
+  färgRad('byxfärger', BYXFÄRGER, 'byxor');
+  const sn = $('spelarnamn'); sn.innerHTML = '';
+  UPPSTÄLLNING.forEach((u, i) => {
+    const lapp = document.createElement('span'); lapp.textContent = `${u.nr} ${ROLLNAMN[i]}`;
+    const inp = document.createElement('input'); inp.maxLength = 12; inp.value = mittLag.namnen[i] || '';
+    inp.oninput = () => { mittLag.namnen[i] = inp.value; sparaLag(); };
+    sn.append(lapp, inp);
+  });
+  visaUppgraderingar();
+}
+function visaUppgraderingar() {
+  $('lag-stjärnor').textContent = mittLag.stjärnor + ' ⭐';
+  const r = $('uppgraderingar'); r.innerHTML = '';
+  for (const u of UPPGRADERINGAR) {
+    const steg = mittLag[u.id];
+    const namn = document.createElement('span'); namn.textContent = u.namn;
+    const prickar = document.createElement('span'); prickar.className = 'prickar'; prickar.textContent = '●'.repeat(steg) + '○'.repeat(5 - steg);
+    const k = document.createElement('button'); k.className = 'liten-knapp';
+    if (steg >= 5) { k.textContent = 'MAX'; k.disabled = true; k.className += ' grå'; }
+    else {
+      k.textContent = `+ ${kostnad(steg)}⭐`;
+      if (mittLag.stjärnor < kostnad(steg)) { k.className += ' grå'; k.style.opacity = 0.6; }
+      k.onclick = () => {
+        if (mittLag.stjärnor < kostnad(steg)) { k.textContent = 'För få ⭐'; return; }
+        mittLag.stjärnor -= kostnad(steg); mittLag[u.id]++; sparaLag(); startaLjud(); pipa(880, 0.15, 'triangle', 0.15); visaUppgraderingar();
+      };
+    }
+    r.append(namn, prickar, k);
+  }
+}
+
+// ===== Turneringen =====
+// Gruppspel med 4 lag (alla möter alla), de två bästa går till semifinal, sedan final.
+let cup = JSON.parse(localStorage.getItem('spelhallen-cup') || 'null');
+function sparaCup() { localStorage.setItem('spelhallen-cup', JSON.stringify(cup)); }
+const lagNamn = id => id === 'du' ? mittLag.namn : MOTSTÅND[id].namn;
+const lagFärg = id => id === 'du' ? mittLag.tröja : MOTSTÅND[id].tröja;
+function blanda(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function nyCup() {
+  const alla = blanda([0, 1, 2, 3, 4, 5, 6]);
+  const grupp = ['du', ...alla.slice(0, 3)];
+  cup = { fas: 'grupp', omgång: 0, grupp, övriga: alla.slice(3), tabell: {}, mot: null, historia: [] };
+  for (const id of grupp) cup.tabell[id] = { s: 0, v: 0, o: 0, f: 0, gm: 0, im: 0, p: 0 };
+  sparaCup();
+}
+function registrera(x, y, gx, gy) {
+  const a = cup.tabell[x], b = cup.tabell[y];
+  a.s++; b.s++; a.gm += gx; a.im += gy; b.gm += gy; b.im += gx;
+  if (gx > gy) { a.v++; b.f++; a.p += 3; } else if (gx < gy) { b.v++; a.f++; b.p += 3; } else { a.o++; b.o++; a.p++; b.p++; }
+}
+// Datorn räknar ut resultatet i matcher du inte spelar
+function simuleraMål(st, mot) {
+  let m = 0;
+  for (let i = 0; i < 6; i++) if (Math.random() < 0.12 + (st - mot) * 0.05 + 0.13) m++;
+  return m;
+}
+function sorteradTabell() {
+  return Object.entries(cup.tabell).sort(([, a], [, b]) => b.p - a.p || (b.gm - b.im) - (a.gm - a.im) || b.gm - a.gm);
+}
+function nästaMotståndare() {
+  if (cup.fas === 'grupp') return cup.grupp[cup.omgång + 1];
+  return cup.mot;
+}
+// Anropas när en turneringsmatch är slut
+function cupResultat(a, b, res) {
+  const mot = nästaMotståndare();
+  let stj = res === 'vinst' ? 2 : res === 'oavgjort' ? 1 : 0, text = '';
+  cup.historia.push(`${cup.fas === 'grupp' ? 'Grupp' : cup.fas === 'semi' ? 'Semifinal' : 'Final'}: ${a}–${b} mot ${lagNamn(mot)}`);
+  if (cup.fas === 'grupp') {
+    registrera('du', mot, a, b);
+    // De två andra lagen i gruppen spelar också
+    const andra = cup.grupp.slice(1).filter(id => id !== mot);
+    const [x, y] = andra;
+    registrera(x, y, simuleraMål(MOTSTÅND[x].styrka, MOTSTÅND[y].styrka), simuleraMål(MOTSTÅND[y].styrka, MOTSTÅND[x].styrka));
+    cup.omgång++;
+    if (cup.omgång >= 3) {
+      const plats = sorteradTabell().findIndex(([id]) => id === 'du') + 1;
+      if (plats <= 2) {
+        cup.fas = 'semi';
+        cup.mot = cup.övriga.sort((p, q) => MOTSTÅND[q].styrka * Math.random() - MOTSTÅND[p].styrka * Math.random())[0];
+        text = `Du kom ${plats}:a i gruppen och är klar för semifinal! 🎉`;
+        stj += 2;
+      } else { cup.fas = 'ute'; text = `Du kom ${plats}:a i gruppen. Bara de två bästa gick vidare. Försök igen!`; }
+    } else text = `Omgång ${cup.omgång} av 3 i gruppen är klar.`;
+  } else if (res === 'vinst') {
+    if (cup.fas === 'semi') {
+      cup.fas = 'final';
+      cup.mot = cup.övriga.filter(id => id !== mot).sort((p, q) => MOTSTÅND[q].styrka * Math.random() - MOTSTÅND[p].styrka * Math.random())[0];
+      text = 'Du är i FINALEN! 🔥'; stj += 3;
+    } else { cup.fas = 'mästare'; text = 'DU VANN TURNERINGEN! 🏆🏆🏆'; stj += 10; mittLag.pokaler = (mittLag.pokaler || 0) + 1; sparaLag(); }
+  } else {
+    text = cup.fas === 'semi' ? 'Utslagen i semifinalen. Så nära!' : 'Silver! Du förlorade finalen men kom tvåa 🥈';
+    if (cup.fas === 'final') stj += 4;
+    cup.fas = 'ute';
+  }
+  sparaCup();
+  return { stjärnor: stj, text };
+}
+function visaCup() {
+  if (!cup) nyCup();
+  const fas = cup.fas, inne = $('cup-innehåll');
+  const steg = ['Gruppspel', 'Semifinal', 'Final'], nu = { grupp: 0, semi: 1, final: 2 }[fas];
+  $('cup-väg').innerHTML = steg.map((t, i) => i === nu ? `<b>▶ ${t}</b>` : t).join(' &nbsp;→&nbsp; ') + (mittLag.pokaler ? ` &nbsp; · &nbsp; Dina pokaler: ${'🏆'.repeat(Math.min(10, mittLag.pokaler))}` : '');
+  inne.innerHTML = '';
+  // Tabellen
+  const tab = document.createElement('table'); tab.className = 'tabell';
+  tab.innerHTML = '<tr><th>Lag</th><th>S</th><th>V</th><th>O</th><th>F</th><th>Mål</th><th>P</th></tr>';
+  for (const [id, r] of sorteradTabell()) {
+    const tr = document.createElement('tr'); if (id === 'du') tr.className = 'du';
+    const td = document.createElement('td');
+    const prick = document.createElement('span'); prick.className = 'prick'; prick.style.background = lagFärg(id);
+    td.append(prick, lagNamn(id)); tr.append(td);
+    for (const v of [r.s, r.v, r.o, r.f, `${r.gm}–${r.im}`, r.p]) { const c = document.createElement('td'); c.textContent = v; tr.append(c); }
+    tab.append(tr);
+  }
+  inne.append(tab);
+  const info = document.createElement('div'); info.className = 'under';
+  if (fas === 'grupp' || fas === 'semi' || fas === 'final') {
+    const mot = nästaMotståndare();
+    const namn = fas === 'grupp' ? `Omgång ${cup.omgång + 1}` : fas === 'semi' ? 'SEMIFINAL' : '⭐ FINAL ⭐';
+    info.innerHTML = `${namn}: <b></b> mot <b></b>`;
+    info.querySelectorAll('b')[0].textContent = mittLag.namn; info.querySelectorAll('b')[1].textContent = lagNamn(mot);
+    $('cup-spela').classList.remove('dold');
+  } else {
+    info.textContent = fas === 'mästare' ? '🏆 Du är turneringsmästare! Starta en ny turnering för att vinna igen.' : 'Turneringen är slut för den här gången. Starta en ny!';
+    $('cup-spela').classList.add('dold');
+  }
+  inne.append(info);
+  $('cup-rubrik').textContent = fas === 'mästare' ? '🏆 MÄSTARE! 🏆' : '🏆 Turnering';
+}
+$('cup-spela').onclick = () => { startaLjud(); fullskärm(); nyMatch(null, MOTSTÅND[nästaMotståndare()], 'cup'); };
+$('cup-ny').onclick = () => {
+  if ((cup.fas === 'grupp' && cup.omgång > 0 || cup.fas === 'semi' || cup.fas === 'final') && !confirm('Vill du börja om turneringen?')) return;
+  nyCup(); visaCup();
+};
+$('till-snabb').onclick = () => visaTäcke('snabb');
+$('till-cup').onclick = () => visaTäcke('cup');
+$('till-lag').onclick = () => visaTäcke('lag');
+document.querySelectorAll('[data-tillbaka]').forEach(b => b.onclick = () => visaTäcke('meny'));
+function fullskärm() {
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+}
+let förePaus = 'spel';
+function pausa() {
+  if (läge === 'spel' || läge === 'avspark' || läge === 'mål' || läge === 'fast') {
+    förePaus = läge; läge = 'paus'; joy.id = null; joy.x = joy.y = 0; publikSorl(false); visaTäcke('paus');
+  }
+}
+document.querySelectorAll('[data-nivå]').forEach(b => b.onclick = () => {
+  startaLjud();
+  fullskärm();
+  nyMatch(+b.dataset.nivå);
+});
+$('fortsätt').onclick = () => { läge = förePaus; visaTäcke(null); publikSorl(true); };
+$('avsluta').onclick = () => visaTäcke(spelSätt === 'cup' ? 'cup' : 'meny');
+$('igen').onclick = () => spelSätt === 'cup' ? visaTäcke('cup') : nyMatch(nivåNr);
+$('till-meny').onclick = () => visaTäcke('meny');
+document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); });
+
+// ===== Rita =====
+// 3D-världen ritas av koden längst ner (Three.js). Här ritas bara siffror, knappar och karta ovanpå.
+let W = 0, H = 0;
+const kamera = { x: L / 2, y: MY };   // dit kameran tittar – den följer bollen
+function storlek() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  duk.width = W * dpr; duk.height = H * dpr;
+  duk.style.width = W + 'px'; duk.style.height = H + 'px';
+  pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (window.storlek3D) window.storlek3D(W, H);
+}
+addEventListener('resize', storlek);
+function flyttaKamera(hur) {
+  const tx = boll.x + (boll.ägare ? boll.ägare.rx * 5 : boll.vx * 0.15), ty = boll.y;
+  kamera.x += (tx - kamera.x) * hur; kamera.y += (ty - kamera.y) * hur;
+}
+
+function ritaTavla() {
+  const min = Math.floor(Math.ceil(klocka) / 60), sek = Math.ceil(klocka) % 60;
+  const bw = 250, bx = W / 2 - bw / 2;
+  pen.fillStyle = 'rgba(0,0,0,.65)';
+  pen.beginPath(); pen.roundRect ? pen.roundRect(bx, 3, bw, 26, 10) : pen.rect(bx, 3, bw, 26); pen.fill();
+  pen.textBaseline = 'middle'; pen.font = 'bold 16px sans-serif';
+  pen.fillStyle = LAGFÄRG[0]; pen.fillRect(bx + 8, 9, 6, 14);
+  pen.fillStyle = '#fff'; pen.textAlign = 'left'; pen.fillText(kortNamn(mittLag.namn), bx + 18, 16.5);
+  pen.textAlign = 'center'; pen.fillText(`${poäng[0]} – ${poäng[1]}`, bx + 100, 16.5);
+  pen.textAlign = 'right'; pen.fillText(kortNamn(motNu.namn), bx + 166, 16.5);
+  pen.fillStyle = LAGFÄRG[1]; pen.fillRect(bx + 170, 9, 6, 14);
+  pen.fillStyle = '#ffd23f'; pen.textAlign = 'center'; pen.fillText(förlängning ? `FÖ ${sek}` : `${min}:${String(sek).padStart(2, '0')}`, bx + 213, 16.5);
+  // Namnet på spelaren du styr
+  if (styrd && !autoSpel && styrd.namn && läge !== 'meny') {
+    const t = `${styrd.nr} · ${styrd.namn}`;
+    pen.font = 'bold 14px sans-serif'; const tw = pen.measureText(t).width + 20;
+    pen.fillStyle = 'rgba(0,0,0,.5)'; pen.beginPath(); pen.roundRect ? pen.roundRect(W / 2 - tw / 2, 33, tw, 20, 9) : pen.rect(W / 2 - tw / 2, 33, tw, 20); pen.fill();
+    pen.fillStyle = '#ffd23f'; pen.fillText(t, W / 2, 43.5);
+  }
+  // Paus-knapp
+  pen.fillStyle = 'rgba(0,0,0,.5)'; pen.beginPath(); pen.arc(30, 26, 18, 0, Math.PI * 2); pen.fill();
+  pen.fillStyle = '#fff'; pen.fillRect(24, 19, 4, 14); pen.fillRect(32, 19, 4, 14);
+}
+
+// Liten karta uppe till höger som visar hela planen
+function ritaKarta() {
+  const kw = Math.min(120, W * 0.16), kh = kw * B / L, kx = W - kw - 10, ky = 6;
+  pen.fillStyle = 'rgba(20,80,40,.75)'; pen.fillRect(kx - 3, ky - 3, kw + 6, kh + 6);
+  pen.strokeStyle = 'rgba(255,255,255,.6)'; pen.lineWidth = 1; pen.strokeRect(kx, ky, kw, kh);
+  pen.beginPath(); pen.moveTo(kx + kw / 2, ky); pen.lineTo(kx + kw / 2, ky + kh); pen.stroke();
+  for (const s of spelare) {
+    pen.beginPath(); pen.arc(kx + s.x / L * kw, ky + s.y / B * kh, s === styrd && !autoSpel ? 3.2 : 2.2, 0, Math.PI * 2);
+    pen.fillStyle = s === styrd && !autoSpel ? '#ffd23f' : LAGFÄRG[s.lag]; pen.fill();
+  }
+  pen.beginPath(); pen.arc(kx + klämma(boll.x, 0, L) / L * kw, ky + klämma(boll.y, 0, B) / B * kh, 2, 0, Math.PI * 2); pen.fillStyle = '#fff'; pen.fill();
+}
+
+function ritaKontroller() {
+  if (autoSpel) return;
+  const k = knappPlats();
+  if (joy.id !== null) {
+    const max = Math.min(H * 0.12, 55);
+    pen.beginPath(); pen.arc(joy.sx, joy.sy, max, 0, Math.PI * 2);
+    pen.fillStyle = 'rgba(255,255,255,.15)'; pen.fill(); pen.strokeStyle = 'rgba(255,255,255,.4)'; pen.lineWidth = 2; pen.stroke();
+    pen.beginPath(); pen.arc(joy.sx + joy.x * max, joy.sy + joy.y * max, max * 0.45, 0, Math.PI * 2);
+    pen.fillStyle = 'rgba(255,255,255,.55)'; pen.fill();
+  } else {
+    pen.fillStyle = 'rgba(255,255,255,.45)'; pen.font = '13px sans-serif'; pen.textAlign = 'left'; pen.textBaseline = 'middle';
+    pen.fillText('🕹️ Dra här för att springa', 14, H - 16);
+  }
+  const med = harBollen();
+  const runda = (b, text, färg, laddning) => {
+    pen.beginPath(); pen.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    pen.fillStyle = färg; pen.fill();
+    pen.strokeStyle = 'rgba(255,255,255,.7)'; pen.lineWidth = 2; pen.stroke();
+    if (laddning) {
+      pen.beginPath(); pen.arc(b.x, b.y, b.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * laddning);
+      pen.strokeStyle = laddning >= 1 ? '#ff4d5e' : '#ffd23f'; pen.lineWidth = 6; pen.stroke();
+    }
+    pen.fillStyle = '#fff'; pen.font = `bold ${Math.round(b.r * 0.34)}px sans-serif`;
+    pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(text, b.x, b.y);
+  };
+  const ladd = knapp.skjut.id !== null && med && !styrd.fast ? Math.min(1, knapp.skjut.tid / 0.7) : 0;
+  const skjutText = !med ? 'TACKLA' : styrd.fast ? (fastText === 'Hörna!' ? 'SLÅ IN' : 'KASTA') : 'SKJUT';
+  runda(k.skjut, skjutText, med ? 'rgba(220,50,60,.55)' : 'rgba(255,140,0,.5)', ladd);
+  runda(k.passa, med ? 'PASSA' : 'BYT', 'rgba(40,110,255,.5)', 0);
+}
+
+function ritaMeddelande() {
+  let text = null, färg = '#fff';
+  if (läge === 'mål') { text = målLag === 0 ? (målSkytt && målSkytt.namn ? `MÅÅÅL! ${målSkytt.namn} ⚽🎉` : 'MÅÅÅL! ⚽🎉') : 'Mål för ' + motNu.namn; if (målLag === 0) färg = '#ffd23f'; }
+  if (läge === 'avspark') text = förlängning && poäng[0] === poäng[1] ? 'Förlängning! Nästa mål vinner' : 'Avspark!';
+  if (läge === 'fast') text = fastText;
+  if (!text) return;
+  pen.font = `900 ${Math.round(H * (läge === 'fast' ? 0.075 : 0.1))}px sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  pen.lineWidth = 8; pen.strokeStyle = 'rgba(0,0,0,.6)'; pen.strokeText(text, W / 2, H * 0.42);
+  pen.fillStyle = färg; pen.fillText(text, W / 2, H * 0.42);
+}
+
+
+let laddStart = performance.now();
+function rita(tid = 0) {
+  flyttaKamera(0.06);
+  pen.clearRect(0, 0, W, H);
+  if (window.rita3D) window.rita3D(tid);
+  else {
+    pen.fillStyle = '#10301b'; pen.fillRect(0, 0, W, H);
+    pen.fillStyle = '#fff'; pen.font = 'bold 22px sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
+    const fel = performance.now() - laddStart > 12000 || window.fel3D;
+    pen.fillText(fel ? '3D gick inte att ladda 😕 – tryck Paus och Avsluta, välj sedan "Spela i 2D"' : 'Laddar 3D-arenan… ⚽', W / 2, H / 2);
+  }
+  ritaTavla();
+  ritaKarta();
+  ritaKontroller();
+  ritaMeddelande();
+}
+
+// ===== Huvudloopen =====
+let förra = 0, rest = 0;
+function loop(nu) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (nu - förra) / 1000 || 0); förra = nu;
+  rest += dt;
+  while (rest >= STEG) { tick(STEG); rest -= STEG; }
+  rita(nu);
+}
+
+skapaLag();
+storlek();
+visaTäcke('meny');
+requestAnimationFrame(loop);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+<script type="module" src="fotboll3d.js" onerror="window.fel3D = true"></script>
+</body>
+</html>

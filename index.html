@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Spelhallen">
+<meta name="theme-color" content="#1a1040">
+<title>Spelhallen</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<link rel="icon" href="ikon-192.png">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; color: #fff; font-family: system-ui, -apple-system, Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #3b2190 0%, #1a1040 55%, #0c0820 100%); background-attachment: fixed; }
+  body { padding: 18px 16px 30px; text-align: center; -webkit-user-select: none; user-select: none; }
+  h1 { font-size: 40px; margin: 6px 0 2px; letter-spacing: 1px; text-shadow: 0 3px 0 #ff3d7f, 0 6px 18px rgba(255, 61, 127, .5); }
+  .under { color: #c9bdf5; margin-bottom: 18px; }
+  .spel { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; max-width: 900px; margin: 0 auto; }
+  a.kort { display: block; text-decoration: none; color: #fff; border-radius: 24px; padding: 20px 16px 18px; position: relative; overflow: hidden;
+    box-shadow: 0 8px 0 rgba(0, 0, 0, .35), 0 12px 30px rgba(0, 0, 0, .35); transition: transform .12s; }
+  a.kort:active { transform: translateY(5px) scale(.98); box-shadow: 0 3px 0 rgba(0, 0, 0, .35); }
+  .kort .ikon { font-size: 64px; line-height: 1.1; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+  .kort h2 { margin: 8px 0 4px; font-size: 26px; }
+  .kort p { margin: 0; color: rgba(255, 255, 255, .85); font-size: 15px; }
+  .kort .rekord { margin-top: 10px; font-weight: 800; color: #ffe066; font-size: 15px; min-height: 18px; }
+  .kort .tagg { position: absolute; top: 12px; right: 12px; background: rgba(0, 0, 0, .3); border-radius: 10px; padding: 3px 8px; font-size: 12px; font-weight: 700; }
+  .fotboll { background: linear-gradient(160deg, #2fae5c, #116632); }
+  .basket { background: linear-gradient(160deg, #ff8a2b, #b8420e); }
+  .smyg { background: linear-gradient(160deg, #4b5cd6, #1d2366); }
+  .fot { margin-top: 24px; color: #8f84c4; font-size: 13px; }
+</style>
+</head>
+<body>
+  <h1>🎮 Spelhallen</h1>
+  <div class="under">Välj ett spel!</div>
+  <div class="spel">
+    <a class="kort fotboll" href="fotboll.html">
+      <span class="tagg">3D</span>
+      <div class="ikon">⚽</div>
+      <h2>Superfotboll</h2>
+      <p>7 mot 7 på arena. Bygg ditt eget lag och vinn turneringen!</p>
+      <div class="rekord" id="rek-fotboll"></div>
+    </a>
+    <a class="kort basket" href="basket.html">
+      <span class="tagg">3D</span>
+      <div class="ikon">🏀</div>
+      <h2>Basketstjärnan</h2>
+      <p>Spela 2 mot 2 på riktigt, skyttematch eller jaga rekord!</p>
+      <div class="rekord" id="rek-basket"></div>
+    </a>
+    <a class="kort smyg" href="smyg.html">
+      <span class="tagg">3D</span>
+      <div class="ikon">🥷</div>
+      <h2>Smygaren</h2>
+      <p>Smyg genom huset, ta alla diamanter och undvik vaktrobotarna!</p>
+      <div class="rekord" id="rek-smyg"></div>
+    </a>
+  </div>
+  <div class="fot">Spelen sparar dina rekord på den här mobilen.</div>
+
+<script>
+// Visa rekorden från spelen
+function läs(nyckel) { try { return JSON.parse(localStorage.getItem(nyckel) || 'null'); } catch (e) { return null; } }
+const lag = läs('spelhallen-lag'), fb = läs('superfotboll');
+const delar = [];
+if (lag && lag.pokaler) delar.push('🏆 ' + lag.pokaler);
+if (lag && lag.stjärnor) delar.push(lag.stjärnor + ' ⭐');
+if (fb && fb.vinster) delar.push(fb.vinster + ' vinster');
+document.getElementById('rek-fotboll').textContent = delar.join(' · ');
+const b = läs('spelhallen-basket');
+if (b) document.getElementById('rek-basket').textContent = [b.rekord ? '🏅 Rekord: ' + b.rekord + ' p' : '', b.vinster ? '🏆 ' + b.vinster + ' vunna matcher' : ''].filter(Boolean).join(' · ');
+const s = läs('spelhallen-smyg');
+if (s && s.klarade) document.getElementById('rek-smyg').textContent = '💎 Klarat ' + s.klarade + ' av 5 hus';
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
